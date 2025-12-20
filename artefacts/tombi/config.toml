@@ -1,0 +1,37 @@
+toml-version = "v1.0.0"
+
+[files]
+include = ["**/*.toml"]
+exclude = []
+
+[format]
+
+[lint]
+[lint.rules]
+dotted-keys-out-of-order = "warn"
+key-empty = "warn"
+tables-out-of-order = "warn"
+
+[lsp]
+code-action.enabled = true
+completion.enabled = true
+diagnostic.enabled = true
+formatting.enabled = true
+goto-declaration.enabled = true
+goto-type-definition.enabled = true
+hover.enabled = true
+workspace-diagnostic.enabled = true
+
+[schema]
+enabled = true
+strict = true
+catalog = {
+  paths = [
+    "tombi://json.schemastore.org/api/json/catalog.json",
+    "https://json.schemastore.org/api/json/catalog.json",
+  ],
+}
+
+[[schemas]]
+include = ["**/alacritty.toml"]
+path = "https://raw.githubusercontent.com/alacritty/alacritty/master/extra/alacritty.schema.json"
