@@ -30,6 +30,7 @@ in
     # nixfmt-rfc-style
     bash
     ripgrep
+    atuin
     fd
     tree
     git

@@ -62,6 +62,11 @@
         eval "$(fnm env --use-on-cd)"
       fi
 
+      # Atuin shell integration (sets ATUIN_SESSION)
+      if command -v atuin >/dev/null 2>&1; then
+        eval "$(atuin init zsh)"
+      fi
+
       # Load secrets exported as KEY=VALUE (if present), filtering invalid lines
       if [ -f "$HOME/.config/secrets/myapp.env" ]; then
         tmp_env="$(mktemp)"
