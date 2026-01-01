@@ -7,7 +7,7 @@
 
 (def ^:private home-dir "Home directory" (System/getenv "HOME"))
 
-(def ^:private config-file "Config file" (str home-dir "/.config/secrets/myapp.edn"))
+(def ^:private config-file "Config file" (str home-dir "/.config/sops-nix/secrets/myapp.edn"))
 
 (def ^:private log-dir "Log directory" (str home-dir "/.cache/home-manager"))
 
@@ -25,9 +25,6 @@
       slurp
       edn/read-string))
 
-(-> config-file
-    get-edn-from-file)
-
 ;; Create directory
 (when (not (fs/directory? log-dir))
   (fs/create-dir log-dir))
@@ -42,7 +39,25 @@
   [& xs]
   (spit log-file (str (str/join " " xs) "\n") :append true))
 
-(def ^:private config-structure (get-edn-from-file config-file))
+(def ^:private max-wait-ms 5000)
+(def ^:private wait-step-ms 250)
+(def ^:private post-wait-sleep-ms 2000)
+
+(defn wait-for-file [path]
+  (loop [elapsed 0]
+    (if (fs/exists? path)
+      (do
+        (when (pos? post-wait-sleep-ms)
+          (Thread/sleep post-wait-sleep-ms))
+        true)
+      (if (>= elapsed max-wait-ms)
+        false
+        (do
+          (Thread/sleep wait-step-ms)
+          (recur (+ elapsed wait-step-ms)))))))
+
+(def ^:private config-structure (when (wait-for-file config-file)
+                                  (get-edn-from-file config-file)))
 
 (def ^:private git-name (-> config-structure :git-name))
 (def ^:private git-email (-> config-structure :git-email))
@@ -59,6 +74,9 @@
     ["git" "config" "--global" (kw->git-key k) (str v)]))
 
 (log "[gitConfigFromSecrets] start")
+(when-not config-structure
+  (log "[gitConfigFromSecrets] missing" config-file "- skipping")
+  (System/exit 0))
 
 (->> {:user/name git-name
       :user/email git-email

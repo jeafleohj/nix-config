@@ -98,7 +98,7 @@ in
       # Run after links are in place so `git` is available
       # NOTE: Some workflows need two `just switch` runs if the first activation does not
       # advance the generation; re-run if the updated secret was not picked up.
-      gitConfigFromSecrets = lib.hm.dag.entryAfter [ "sops-nix" "writeBoundary" ] ''
+      gitConfigFromSecrets = lib.hm.dag.entryAfter [ "sops-nix" "setupLaunchAgents" ] ''
         set -eu
         export PATH=${pkgs.git}/bin:$PATH
         ${pkgs.babashka}/bin/bb ${paths.scripts}/git_config_from_secrets.clj

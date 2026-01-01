@@ -100,9 +100,12 @@
   (run! "age-keygen" "-y" age-key))
 
 (defn apply! []
-  ;; Apply HM; same as Justfile
-  (run! "nix" "run" "home-manager/master" "--" "switch" "--flake" ".#jhony@mac")
-  (println "Materialized (if configured): ~/.config/secrets/myapp.edn"))
+  ;; Apply via nix-darwin on macOS, HM on Linux (match Justfile)
+  (let [os-name (-> (capture! "uname" "-s") str/trim)]
+    (if (= os-name "Darwin")
+      (run! "sudo" "-H" "nix" "run" "nix-darwin" "--" "switch" "--flake" ".#darwin")
+      (run! "nix" "run" "home-manager/master" "--" "switch" "--flake" ".#linux")))
+  (println "Materialized (if configured): ~/.config/secrets/myapp.env"))
 
 (defn -main [& [cmd]]
   (case cmd

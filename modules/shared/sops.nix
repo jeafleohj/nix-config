@@ -47,7 +47,6 @@ in
           sopsFile = sopsEnv;
           # Treat as .env (KEY=VALUE) file
           format = "dotenv";
-          path = "${homeDir}/.config/secrets/myapp.env";
           mode = "0600";
         };
       })
@@ -55,7 +54,6 @@ in
         "myapp.edn" = {
           sopsFile = ednSecret;
           format = "binary";
-          path = "${homeDir}/.config/secrets/myapp.edn";
           mode = "0600";
         };
       })
