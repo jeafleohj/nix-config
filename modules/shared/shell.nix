@@ -23,16 +23,16 @@
     oh-my-zsh = {
       enable = true;
       theme = "ys";
-      plugins = [ "git" "z" "docker" "fnm" ];
+      plugins = [
+        "git"
+        "docker"
+        "fnm"
+        "vi-mode"
+      ];
     };
 
     # Load community plugins via pkgs
     plugins = [
-      {
-        name = "zsh-autosuggestions";
-        src = pkgs.zsh-autosuggestions;
-        file = "share/zsh-autosuggestions/zsh-autosuggestions.zsh";
-      }
       {
         name = "zsh-syntax-highlighting";
         src = pkgs.zsh-syntax-highlighting;
@@ -64,7 +64,7 @@
 
       # Atuin shell integration (sets ATUIN_SESSION)
       if command -v atuin >/dev/null 2>&1; then
-        eval "$(atuin init zsh)"
+        eval "$(atuin init zsh --disable-up-arrow)"
       fi
 
       # Load secrets exported as KEY=VALUE (if present), filtering invalid lines

@@ -91,6 +91,8 @@ in
 
   xdg.configFile."tombi/config.toml".source = paths.dotfiles + "/tombi/config.toml";
 
+  xdg.configFile."atuin/config.toml".source = paths.dotfiles + "/atuin/config.toml";
+
   # Activaciones: macOS específicas y globales
   home.activation = lib.mkMerge [
     # Global activation steps (apply on all platforms)
