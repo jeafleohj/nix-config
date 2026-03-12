@@ -28,11 +28,11 @@ Your task:
 
 3. Output:
    - First, print the complete improved commit message between the markers:
-     
+
      BEGIN_COMMIT
      <subject + optional body>
      END_COMMIT
 
-   - Then, print a “Reason” section explaining why the changes were made.
+   - Then, print a "Reason" section explaining why the changes were made.
 
 4. If the meaning of $MESSAGE or FILES is unclear, ask the user for clarification.
