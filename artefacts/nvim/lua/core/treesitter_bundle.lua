@@ -47,26 +47,27 @@ local function path_starts_with(path, prefix)
   return path and prefix and path:sub(1, #prefix) == prefix
 end
 
+local function remove_path(path)
+  local st = uv.fs_lstat(path)
+  if not st then return end
+  if st.type == 'link' or st.type == 'file' then
+    uv.fs_unlink(path)
+  end
+end
+
 -- Always prefer plugin-provided queries over bundled ones for Neovim
 local prefer_plugin_queries = true
 
-local function file_size(p)
-  if not p then return nil end
-  local st = uv.fs_stat(p)
-  if st and st.type == 'file' then return st.size end
-  return nil
-end
-
-local function plugin_query(lang)
-  -- Find first query provided by plugins (anything not under our bundle dir)
-  local files = vim.api.nvim_get_runtime_file('queries/' .. lang .. '/highlights.scm', false)
-  if not files then return nil end
+local function plugin_queries_exist(lang)
+  -- Prefer any plugin-provided query for this language over bundled ones.
+  local files = vim.api.nvim_get_runtime_file('queries/' .. lang .. '/*.scm', true)
+  if not files then return false end
   for _, f in ipairs(files) do
     if not path_starts_with(f, queries_dir) then
-      return f
+      return true
     end
   end
-  return nil
+  return false
 end
 
 -- Register parsers and expose queries
@@ -74,9 +75,9 @@ local langs = {}
 
 local function ensure_queries(lang, bundle_qdir)
   local dst = path_join(queries_dir, lang)
-  local preferred = prefer_plugin_queries and plugin_query(lang) or nil
-  if preferred and (file_size(preferred) or 0) > 0 then
-    if uv.fs_readlink(dst) then uv.fs_unlink(dst) end
+  local preferred = prefer_plugin_queries and plugin_queries_exist(lang)
+  if preferred then
+    remove_path(dst)
     return
   end
   if not bundle_qdir or vim.fn.isdirectory(bundle_qdir) ~= 1 then return end
