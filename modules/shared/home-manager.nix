@@ -48,7 +48,7 @@ in
     # Secrets tooling (use age keyfile; no SSH plugin required)
     sops
     age
-    codex
+    # codex
     awscli2
     just
     pnpm
