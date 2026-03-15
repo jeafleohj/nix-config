@@ -7,17 +7,9 @@
 }:
 let
   isDarwin = pkgs.stdenv.isDarwin;
-  # Preferred new location/name for the dotenv secret (encrypted with SOPS)
-  envSecret = ../../secrets/env/private.env.sops;
-  # Optional EDN secret (encrypted with SOPS)
   ednSecret = ../../secrets/env/myapp.edn.sops;
-  # Legacy location still supported for now
-  legacyEnv = ../../secrets/myapp.env;
-  # Resolve to whichever exists so switch doesn't break
-  sopsEnv = if builtins.pathExists envSecret then envSecret else legacyEnv;
   # Optional SSH private key for GitHub (encrypted with SOPS)
   sshGithubKey = ../../secrets/ssh/github_id_ed25519.sops;
-  haveEnv = builtins.pathExists sopsEnv;
   haveEdn = builtins.pathExists ednSecret;
   haveSsh = builtins.pathExists sshGithubKey;
 in
@@ -31,25 +23,14 @@ in
     SOPS_AGE_KEY_FILE = "${homeDir}/.config/sops/age/keys.txt";
   };
 
-  # sops-nix: use age keyfile (no SSH plugin). Activate if any secret exists.
-  # NOTE: If launchctl ever complains about org.nix-community.home.sops-nix missing,
-  # run `install -Dm444 /nix/store/<hash>-home-manager-generation/LaunchAgents/org.nix-community.home.sops-nix.plist "$HOME/Library/LaunchAgents/org.nix-community.home.sops-nix.plist"`
-  # and bootstrap it once with launchctl before re-running `home-manager switch`.
-  # $ GEN=$(readlink -f ~/.local/state/nix/profiles/home-manager)
-  #   install -Dm444 "$GEN/LaunchAgents/org.nix-community.home.sops-nix.plist" \
-  #     "$HOME/Library/LaunchAgents/org.nix-community.home.sops-nix.plist"
-  sops = lib.mkIf (haveEnv || haveEdn || haveSsh) {
+  sops = {
     age.keyFile = "${homeDir}/.config/sops/age/keys.txt";
-    environment.SOPS_AGE_KEY_FILE = "${homeDir}/.config/sops/age/keys.txt";
+    environment = {
+      SOPS_AGE_KEY_FILE = "${homeDir}/.config/sops/age/keys.txt";
+      # Workaround for sops-nix issue #890 (empty PATH on Darwin)
+      PATH = lib.mkForce "/usr/bin:/bin:/usr/sbin:/sbin";
+    };
     secrets = lib.mkMerge [
-      (lib.optionalAttrs haveEnv {
-        "myapp.env" = {
-          sopsFile = sopsEnv;
-          # Treat as .env (KEY=VALUE) file
-          format = "dotenv";
-          mode = "0600";
-        };
-      })
       (lib.optionalAttrs haveEdn {
         "myapp.edn" = {
           sopsFile = ednSecret;
