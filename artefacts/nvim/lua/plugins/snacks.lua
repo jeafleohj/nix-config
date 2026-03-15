@@ -28,6 +28,11 @@ return {
 
     ---@type KeymapUtils
     local keymap_utils = require("utils.keymap")
+    local toggle_keymap = keymap_utils.toggle_keymap()
+
+    toggle_keymap({
+      { key = "e", command = function() snacks.explorer() end, desc = "Toggle explorer" },
+    })
 
     local file_maps = keymap_utils.prefix_keymap({
       prefix = "f",
@@ -114,19 +119,3 @@ return {
     })
   end
 }
-
--- PERF:  Snippets to config dashboard
--- local snacks = require("snacks")
--- snacks.dashboard.pick("files", { cwd = vim.fn.stdpath('config') })
--- snacks.dashboard.pick("files", { cwd = vim.fn.expand("~/myNixConfig/artefacts/nvim") })
--- snacks.dashboard.pick("files", { cwd = vim.fn.expand("~/myNixConfig/") })
-  -- keys = {
-  --     { icon = " ", key = "f", desc = "Find File", action = ":lua Snacks.dashboard.pick('files')" },
-  --     { icon = " ", key = "n", desc = "New File", action = ":ene | startinsert" },
-  --     { icon = " ", key = "g", desc = "Find Text", action = ":lua Snacks.dashboard.pick('live_grep')" },
-  --     { icon = " ", key = "r", desc = "Recent Files", action = ":lua Snacks.dashboard.pick('oldfiles')" },
-  --     { icon = " ", key = "c", desc = "Config", action = ":lua Snacks.dashboard.pick('files', {cwd = vim.fn.stdpath('config')})" },
-  --     { icon = " ", key = "s", desc = "Restore Session", section = "session" },
-  --     { icon = "󰒲 ", key = "L", desc = "Lazy", action = ":Lazy", enabled = package.loaded.lazy ~= nil },
-  --     { icon = " ", key = "q", desc = "Quit", action = ":qa" },
-  --   },

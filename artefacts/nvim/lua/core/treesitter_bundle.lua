@@ -69,15 +69,6 @@ local function plugin_query(lang)
   return nil
 end
 
-local parser = path_join(path, 'parser')
-if vim.fn.filereadable(parser) == 1 then
-  local success, err = pcall(vim.treesitter.language.add, lang, { path = parser })
-  if not success then
-    vim.notify('Failed to load parser for ' .. lang .. ': ' .. tostring(err), vim.log.levels.WARN)
-  end
-  table.insert(langs, lang)
-end
-
 -- Register parsers and expose queries
 local langs = {}
 
@@ -124,10 +115,6 @@ pcall(vim.treesitter.language.register, 'yaml', 'yaml')
 pcall(vim.treesitter.language.register, 'go', 'go')
 pcall(vim.treesitter.language.register, 'gomod', 'gomod')
 pcall(vim.treesitter.language.register, 'nix', 'nix')
-
--- Autostart Tree-sitter highlight for discovered languages
-local ftset = {}
-for _, l in ipairs(langs) do ftset[l] = true end
 
 vim.api.nvim_create_autocmd({ 'BufReadPost', 'BufNewFile' }, {
   callback = function(args)

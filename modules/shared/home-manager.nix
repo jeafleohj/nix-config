@@ -45,6 +45,7 @@ in
     go
     gh
     black
+    ruff # format python
     # Secrets tooling (use age keyfile; no SSH plugin required)
     sops
     age

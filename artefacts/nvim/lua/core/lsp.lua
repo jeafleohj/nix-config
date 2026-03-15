@@ -9,6 +9,7 @@ local enabled_servers = {
   "lua_ls",
   "nil_ls",
   "pyright",
+  "ruff",
   "tombi",
   "ts_ls",
   "vtsls",
