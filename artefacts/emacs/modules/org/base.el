@@ -1,9 +1,10 @@
 ;;; org/base.el --- Org-mode tweaks -*- lexical-binding: t; -*-
 
 (use-package ob-typescript
- :defer t
- :config
- (add-to-list 'org-src-lang-modes '("typescript" . typescript-ts)))
+  :ensure (:wait t)
+  :after org
+  :config
+  (add-to-list 'org-src-lang-modes '("typescript" . typescript-ts)))
 
 (use-package org-sql
   :ensure t)
@@ -37,6 +38,7 @@
   (setq-default org-crypt-key "B7E8EA4B456F5C35")
   (setq-default epg-pinentry-mode 'loopback)
   (org-crypt-use-before-save-magic)
+  (require 'ob-typescript)
 
     ; FIX: Review all emacs config
     ; (setq org-babel-command "python")

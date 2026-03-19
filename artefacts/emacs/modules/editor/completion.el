@@ -2,6 +2,8 @@
 
 ;; Completion UI
 (use-package corfu
+  :ensure (:wait t)
+  :demand t
   :init
   ;; Make TAB try completion when already indented
   (setq tab-always-indent 'complete
@@ -17,7 +19,9 @@
 
 ;; Fuzzy-ish matching
 (use-package orderless
-  :init
+  :ensure (:wait t)
+  :demand t
+  :config
   (setq completion-styles '(orderless basic)
         completion-category-defaults nil
         completion-category-overrides '((file (styles basic partial-completion)))))
@@ -36,4 +40,3 @@
    (conf-mode . my/capf-setup)))
 
 ;;; editor/completion.el ends here
-

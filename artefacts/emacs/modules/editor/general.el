@@ -1,6 +1,8 @@
 ;;; editor/general.el --- Leader keys via general.el -*- lexical-binding: t; -*-
 
 (use-package general
+  :ensure (:wait t)
+  :demand t
   :after evil
   :config
   ;; Integración con Evil para estados y keymaps coherentes

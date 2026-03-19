@@ -34,16 +34,17 @@
             transient-values-file (expand-file-name "values.el" td)))))
 
 ;;;; Bootstrap Elpaca (async package manager)
-;; Based on upstream docs (v0.11), adapted to use XDG data for clones/builds.
-(defvar elpaca-installer-version 0.11)
-(defvar elpaca-directory (expand-file-name "~/.local/share/emacs/elpaca/"))
+;; Based on upstream docs (v0.12), adapted to use XDG data for clones/builds.
+(defvar elpaca-installer-version 0.12)
+
+(defvar elpaca-directory (expand-file-name "~/.local/share/emacs/elpaca"))
 (defvar elpaca-builds-directory (expand-file-name "builds/" elpaca-directory))
-(defvar elpaca-repos-directory (expand-file-name "repos/" elpaca-directory))
+(defvar elpaca-sources-directory (expand-file-name "sources/" elpaca-directory))
 (defvar elpaca-order '(elpaca :repo "https://github.com/progfolio/elpaca.git"
                               :ref nil :depth 1 :inherit ignore
                               :files (:defaults "elpaca-test.el" (:exclude "extensions"))
-                              :build (:not elpaca--activate-package)))
-(let* ((repo  (expand-file-name "elpaca/" elpaca-repos-directory))
+                              :build (:not elpaca-activate)))
+(let* ((repo  (expand-file-name "elpaca/" elpaca-sources-directory))
        (build (expand-file-name "elpaca/" elpaca-builds-directory))
        (order (cdr elpaca-order))
        (default-directory repo))
@@ -106,11 +107,16 @@
 ;;;; Load modular config from ~/.config/emacs/modules subfolders
 (let* ((modules-root (expand-file-name "modules/" user-emacs-directory))
        (order '("core" "editor" "vc" "org" "language" "tools")))
+  (message "[init] Modules root: %s" modules-root)
   (dolist (dir order)
     (let ((path (expand-file-name (concat dir "/") modules-root)))
-      (when (file-directory-p path)
-        (dolist (f (sort (directory-files path t "\\.el$") #'string<))
-          (load f nil 'nomessage))))))
+      (if (file-directory-p path)
+          (progn
+            (message "[init] Entering %s" path)
+            (dolist (f (sort (directory-files path t "\\.el$") #'string<))
+              (message "[init] Loading %s" f)
+              (load f nil 'nomessage)))
+        (message "[init] Skipping missing dir: %s" path)))))
 
 ;;;; Garbage-collect back to normal post init
 (add-hook 'emacs-startup-hook
