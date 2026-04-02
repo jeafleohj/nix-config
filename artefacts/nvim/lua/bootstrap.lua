@@ -1,4 +1,4 @@
-local lazypath = vim.fn.stdpath("data") ..  "/lazy/lazy.nvim"
+local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
 
 if not vim.uv.fs_stat(lazypath) then
   vim.fn.system({
@@ -16,7 +16,7 @@ require("lazy").setup({ {
   import = "plugins" },
   -- { import = "plugins/lsp" }
 }, {
-  checker  =  {
+  checker          = {
     enabled = true,
     notify = false,
   },

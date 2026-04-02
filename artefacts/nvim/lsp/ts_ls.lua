@@ -82,10 +82,8 @@ return {
   filetypes = {
     'javascript',
     'javascriptreact',
-    'javascript.jsx',
     'typescript',
     'typescriptreact',
-    'typescript.tsx',
   },
   root_dir = function(bufnr, on_dir)
     -- The project root is where the LSP can be started from
@@ -119,7 +117,9 @@ return {
   commands = {
     ['editor.action.showReferences'] = function(command, ctx)
       local client = assert(vim.lsp.get_client_by_id(ctx.client_id))
-      local file_uri, position, references = unpack(command.arguments)
+      ---@type [lsp.URI, lsp.Position, lsp.Location[]|lsp.LocationLink[]]
+      local args = command.arguments
+      local file_uri, position, references = unpack(args)
 
       local quickfix_items = vim.lsp.util.locations_to_items(references, client.offset_encoding)
       vim.fn.setqflist({}, ' ', {
@@ -152,6 +152,7 @@ return {
 
       vim.lsp.buf.code_action({
         context = {
+          diagnostics = {},
           only = source_actions,
         },
       })

@@ -17,8 +17,7 @@ local enabled_servers = {
   "yaml_ls",
 }
 
--- Emit verbose LSP logs so troubleshooting commands have data
-vim.lsp.set_log_level(vim.log.levels.DEBUG)
+vim.lsp.log.set_level(vim.log.levels.WARN)
 
 local function enable_lsp_configs()
   local capabilities = vim.lsp.protocol.make_client_capabilities()

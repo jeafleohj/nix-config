@@ -7,4 +7,3 @@ return {
     'hie.yaml', 'stack.yaml', 'cabal.project', '.git'
   },
 }
-
