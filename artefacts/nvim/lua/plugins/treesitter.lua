@@ -2,16 +2,63 @@ return {
   {
     "nvim-treesitter/nvim-treesitter",
     branch = "main",
-    -- Do not call configs.setup: we use built-in start()
-    -- We want its runtime queries and predicate handlers only.
+    build = ":TSUpdate",
     lazy = false,
     priority = 900,
-    init = function(plugin)
-      -- Main branch ships runtime files under /runtime; make sure Neovim sees them.
-      local rt = plugin.dir .. "/runtime"
-      if vim.fn.isdirectory(rt) == 1 then
-        vim.opt.runtimepath:append(rt)
+    opts = {
+      ensure_installed = {
+        "bash",
+        "clojure",
+        "css",
+        "dockerfile",
+        "go",
+        "gomod",
+        "haskell",
+        "html",
+        "javascript",
+        "jsdoc",
+        "json",
+        "jsonc",
+        "just",
+        "lua",
+        "make",
+        "markdown",
+        "markdown_inline",
+        "nix",
+        "python",
+        "regex",
+        "rust",
+        "rust",
+        "sql",
+        "toml",
+        "tsx",
+        "typescript",
+        "vim",
+        "vimdoc",
+        "yaml",
+      },
+      auto_install = false,
+      sync_install = false,
+      highlight = {
+        enable = true,
+      },
+      indent = {
+        enable = true,
+      },
+    },
+    config = function(_, opts)
+      local ok, configs = pcall(require, "nvim-treesitter.configs")
+      if not ok then
+        return
       end
+
+      configs.setup(opts)
+
+      pcall(vim.treesitter.language.register, "tsx", "typescriptreact")
+      pcall(vim.treesitter.language.register, "clojure", "edn")
+      pcall(vim.treesitter.language.register, "clojure", "clojurescript")
+      pcall(vim.treesitter.language.register, "haskell", "lhaskell")
+      pcall(vim.treesitter.language.register, "yaml", "yaml.docker-compose")
     end,
   },
 }

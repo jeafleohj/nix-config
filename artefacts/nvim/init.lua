@@ -9,16 +9,17 @@ pcall(require, "config.keymaps")
 pcall(require, "config.filetypes")
 -- PERF: Temporary YAML highlight overrides until Modus theme exposes richer defaults.
 pcall(require, "config.highlights")
-pcall(require, "config.filetypes")
 
 -- Bootstrap Lazy and load plugins early (predicates/queries for TS)
-require("config.lazy")
+local ok, err = pcall(require, "config.lazy")
+if not ok then
+  vim.schedule(function()
+    vim.notify(("Plugin bootstrap skipped: %s"):format(err), vim.log.levels.WARN)
+  end)
+end
 
 -- Enable LSP as in nvim-config-master style (Neovim 0.11)
 pcall(require, "core.lsp")
-
--- Use bundled Tree-sitter grammars (no plugin dependency)
-pcall(require, "core.treesitter_bundle")
 
 
 -- Helpers
@@ -49,22 +50,6 @@ local function convert_to_pascal_or_camel_case(get_string_fn, case_type)
     vim.api.nvim_put({ transformed_string }, "", false, true)
   end
 end
-
-local function get_string_from_visual()
-  local start_pos = vim.fn.getpos("'<")
-  local end_pos = vim.fn.getpos("'>")
-  local bufnr = 0
-  local lines = vim.api.nvim_buf_get_text(
-    bufnr,
-    start_pos[2] - 1, start_pos[3] - 1,
-    end_pos[2] - 1, end_pos[3],
-    vim.empty_dict()
-  )
-
-  return lines
-end
-
-get_string_from_visual()
 
 -- Key mappings for case conversion
 vim.keymap.set("v", "<leader>mfc", convert_to_pascal_or_camel_case(get_filename_without_extension, CaseType.CAMEL),
