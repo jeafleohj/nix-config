@@ -1,9 +1,9 @@
 ---@class KeymapUtils
-  ---@field prefix_keymap fun(opts: AnnotationPrefixKeymapOpts): fun(maps: PrefixKeymapBind[]|PrefixKeymapBind)
-  ---@field window_keymap fun(opts?: AnnotationPrefixKeymapOpts): fun(maps: PrefixKeymapBind[]|PrefixKeymapBind)
-  ---@field buffer_keymap fun(opts?: AnnotationPrefixKeymapOpts): fun(maps: PrefixKeymapBind[]|PrefixKeymapBind)
-  ---@field toggle_keymap fun(opts?: AnnotationPrefixKeymapOpts): fun(maps: PrefixKeymapBind[]|PrefixKeymapBind)
-  ---@field tab_keymap fun(opts?: AnnotationPrefixKeymapOpts): fun(maps: PrefixKeymapBind[]|PrefixKeymapBind)
+---@field prefix_keymap fun(opts: AnnotationPrefixKeymapOpts): fun(maps: PrefixKeymapBind[]|PrefixKeymapBind)
+---@field window_keymap fun(opts?: AnnotationPrefixKeymapOpts): fun(maps: PrefixKeymapBind[]|PrefixKeymapBind)
+---@field buffer_keymap fun(opts?: AnnotationPrefixKeymapOpts): fun(maps: PrefixKeymapBind[]|PrefixKeymapBind)
+---@field toggle_keymap fun(opts?: AnnotationPrefixKeymapOpts): fun(maps: PrefixKeymapBind[]|PrefixKeymapBind)
+---@field tab_keymap fun(opts?: AnnotationPrefixKeymapOpts): fun(maps: PrefixKeymapBind[]|PrefixKeymapBind)
 local M = {}
 
 ---@class PrefixKeymapBind
@@ -27,13 +27,37 @@ function M.prefix_keymap(opts)
   opts = opts or {}
   local km = vim.keymap
 
-  vim.validate({
-    prefix    = { opts.prefix, 'string' },
-    mode      = { opts.mode, function(m) return m == nil or type(m) == "string" or type(m) == "table" end, "string|string[]|nil" },
-    desc      = { opts.desc, function(d) return d == nil or type(d) == "string" end, "string|nil" },
-    buffer    = { opts.buffer, function(b) return b == nil or type(b) == "number" end, "integer|nil" },
-    base_opts = { opts.base_opts, function(o) return o == nil or type(o) == "table" end, "table|nil" },
-  })
+  vim.validate("prefix", opts.prefix, "string")
+
+  vim.validate("mode", opts.mode, function(m)
+      if m == nil or type(m) == "string" then
+        return true
+      end
+      if type(m) ~= "table" then return false end
+      return vim.iter(m):all(function(v)
+        return type(v) == "string"
+      end)
+    end,
+    "string|string[]|nil"
+  )
+
+  vim.validate("desc", opts.desc, function(d)
+      return d == nil or type(d) == "string"
+    end,
+    "string|nil"
+  )
+
+  vim.validate("buffer", opts.buffer, function(b)
+      return b == nil or type(b) == "number"
+    end,
+    "integer|nil"
+  )
+
+  vim.validate("base_opts", opts.base_opts, function(o)
+      return o == nil or type(o) == "table"
+    end,
+    "table|nil"
+  )
 
   local leader = vim.g.mapleader or "\\"
   local prefix = opts.prefix
@@ -57,15 +81,19 @@ function M.prefix_keymap(opts)
     -- Allow single mapping or list
     if maps.key and maps.command then maps = { maps } end
 
-    vim.validate({ maps = { maps, "table" } })
+    vim.validate("maps", maps, "table")
 
     for _, m in ipairs(maps) do
-      vim.validate({
-        key     = { m.key, "string" },
-        command = { m.command, function(c) return type(c) == "string" or type(c) == "function" end, "string|function" },
-        desc    = { m.desc, function(d) return d == nil or type(d) == "string" end, "string|nil" },
-        opts    = { m.opts, function(o) return o == nil or type(o) == "table" end, "table|nil" },
-      })
+      vim.validate("key", m.key, "string")
+      vim.validate("command", m.command, function(c)
+        return type(c) == "string" or type(c) == "function"
+      end, "string|function")
+      vim.validate("desc", m.desc, function(d)
+        return d == nil or type(d) == "string"
+      end, "string|nil")
+      vim.validate("opts", m.opts, function(o)
+        return o == nil or type(o) == "table"
+      end, "table|nil")
       local lhs = leader .. prefix .. m.key
       set(lhs, m.command, vim.tbl_extend("keep", { desc = m.desc }, m.opts or {}))
     end
@@ -83,7 +111,7 @@ local defaults = {
   tab = { prefix = "T", desc = "tab", mode = { "n", "v" } },
 }
 
-local function preset (name, extra_opts)
+local function preset(name, extra_opts)
   local opts = vim.tbl_extend("force", {}, defaults[name], extra_opts or {})
   return M.prefix_keymap(opts)
 end
