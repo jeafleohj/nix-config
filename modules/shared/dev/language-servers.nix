@@ -1,27 +1,24 @@
 { pkgs, ... }:
 
 {
-  home.packages =
-    with pkgs;
-    [
-      clojure-lsp
-      docker-language-server
-      gopls
-      haskell-language-server
-      just-lsp
-      lua-language-server
-      nil
-      pyright
-      tombi
-      vtsls
-      vue-language-server
-      yaml-language-server
-    ]
-    ++ (with nodePackages; [
-      bash-language-server
-      typescript-language-server
-      vscode-json-languageserver
-    ]);
+  home.packages = with pkgs; [
+    bash-language-server
+    clojure-lsp
+    docker-language-server
+    gopls
+    haskell-language-server
+    just-lsp
+    lua-language-server
+    nil
+    pyright
+    rust-analyzer
+    typescript-language-server
+    tombi
+    vtsls
+    vscode-json-languageserver
+    vue-language-server
+    yaml-language-server
+  ];
 
   home.sessionVariables = {
     VUE_LANGUAGE_SERVER_PATH = "${pkgs.vue-language-server}/lib/language-tools/packages/language-server";
