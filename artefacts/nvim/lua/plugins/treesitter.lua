@@ -6,6 +6,7 @@ return {
     lazy = false,
     priority = 900,
     opts = {
+      install_dir = vim.fn.stdpath("data") .. "/site",
       ensure_installed = {
         "bash",
         "clojure",
@@ -18,7 +19,6 @@ return {
         "javascript",
         "jsdoc",
         "json",
-        "jsonc",
         "just",
         "lua",
         "make",
@@ -28,7 +28,6 @@ return {
         "python",
         "regex",
         "rust",
-        "rust",
         "sql",
         "toml",
         "tsx",
@@ -37,28 +36,38 @@ return {
         "vimdoc",
         "yaml",
       },
-      auto_install = false,
-      sync_install = false,
-      highlight = {
-        enable = true,
-      },
-      indent = {
-        enable = true,
-      },
     },
     config = function(_, opts)
-      local ok, configs = pcall(require, "nvim-treesitter.configs")
+      local ok, treesitter = pcall(require, "nvim-treesitter")
       if not ok then
         return
       end
 
-      configs.setup(opts)
+      treesitter.setup({
+        install_dir = opts.install_dir,
+      })
+
+      local installed = treesitter.get_installed("parsers")
+      local missing = vim.tbl_filter(function(lang)
+        return not vim.list_contains(installed, lang)
+      end, opts.ensure_installed)
+
+      if #missing > 0 then
+        treesitter.install(missing, { summary = true })
+      end
 
       pcall(vim.treesitter.language.register, "tsx", "typescriptreact")
       pcall(vim.treesitter.language.register, "clojure", "edn")
       pcall(vim.treesitter.language.register, "clojure", "clojurescript")
       pcall(vim.treesitter.language.register, "haskell", "lhaskell")
       pcall(vim.treesitter.language.register, "yaml", "yaml.docker-compose")
+
+      vim.api.nvim_create_autocmd("FileType", {
+        group = vim.api.nvim_create_augroup("NvimTreesitterStart", { clear = true }),
+        callback = function(event)
+          pcall(vim.treesitter.start, event.buf)
+        end,
+      })
     end,
   },
 }
