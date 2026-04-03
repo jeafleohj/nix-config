@@ -6,7 +6,10 @@ _: [
   "codex-app"
   "codex"
   "discord"
-  "docker-desktop"
+  {
+    name = "docker-desktop";
+    greedy = true;
+  }
   "dropbox"
   "element"
   "figma"
