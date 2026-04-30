@@ -1,0 +1,17 @@
+# codex resume 019bdbc0-3364-7cf2-9653-cf00b678d552
+
+import 'lib/os.just'
+
+import 'system/nix.just'
+import 'system/macos.just'
+import 'system/linux.just'
+import 'system/vm.just'
+
+import 'cloud/aws.just'
+import 'dev/neovim.just'
+
+set working-directory := x"~/nix-config"
+
+# Default: list recipes grouped by domain
+default:
+    @just -g --list
