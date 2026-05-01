@@ -56,6 +56,10 @@
         scripts = "${self.outPath}/scripts";
       };
 
+      versions = {
+        homeState = "26.05";
+      };
+
       hosts = {
         darwin = {
           system = "aarch64-darwin";
@@ -75,7 +79,7 @@
           pkgs = mkPkgs cfg.system;
           extraSpecialArgs = {
             inherit (cfg) user homeDir;
-            inherit paths;
+            inherit paths versions;
           };
           modules = [
             (
@@ -83,7 +87,7 @@
               {
                 home.username = cfg.user;
                 home.homeDirectory = cfg.homeDir;
-                home.stateVersion = "26.05";
+                home.stateVersion = versions.homeState;
               }
             )
             ./modules/shared/home-manager.nix
@@ -98,6 +102,7 @@
           system = hosts.darwin.system;
           specialArgs = {
             inherit paths;
+            inherit versions;
             user = hosts.darwin.user;
             homeDir = hosts.darwin.homeDir;
             userIsAdmin = true;

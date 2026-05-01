@@ -5,6 +5,7 @@
   user,
   homeDir,
   paths,
+  versions,
   inputs ? { },
   ...
 }:
@@ -43,7 +44,7 @@
         home = {
           username = user;
           homeDirectory = homeDir;
-          stateVersion = "25.11";
+          stateVersion = versions.homeState;
         };
 
         launchd.agents = {
