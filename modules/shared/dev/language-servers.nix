@@ -12,6 +12,7 @@
     nil
     pyright
     rust-analyzer
+    tinymist
     typescript-language-server
     tombi
     vtsls

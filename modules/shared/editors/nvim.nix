@@ -7,6 +7,8 @@
     package = pkgs.neovim-unwrapped;
     viAlias = true;
     vimAlias = true;
+    withRuby = false;
+    withPython3 = false;
   };
   xdg.configFile."nvim".source = paths.dotfiles + "/nvim";
 }

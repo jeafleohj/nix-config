@@ -10,6 +10,7 @@ local enabled_servers = {
   "nil_ls",
   "pyright",
   "ruff",
+  "tinymist",
   "tombi",
   "ts_ls",
   "vtsls",

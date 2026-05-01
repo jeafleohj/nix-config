@@ -63,6 +63,7 @@ in
     # Optional formatters (uncomment if desired)
     # zprint
     # ormolu
+    typst
     rust-bin.stable.latest.default
   ];
 
