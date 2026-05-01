@@ -3,7 +3,8 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     home-manager.url = "github:nix-community/home-manager";
     home-manager.inputs.nixpkgs.follows = "nixpkgs";
-    nixpkgs-master.url = "github:NixOS/nixpkgs/c5dc5afcdd33fc0261d22831c1c9f0243a18b073";
+    # Optional pinned nixpkgs snapshot for temporary package overrides.
+    # nixpkgs-pinned.url = "github:NixOS/nixpkgs/28c07e02cb6612f1290146539d60c520bd22593a";
     sops-nix.url = "github:Mic92/sops-nix";
     rust-overlay = {
       url = "github:oxalica/rust-overlay";
@@ -36,22 +37,10 @@
       ...
     }@inputs:
     let
-      overlays = [
-        inputs.rust-overlay.overlays.default
-        (
-          final: prev:
-          let
-            master = import inputs.nixpkgs-master {
-              system = final.stdenv.hostPlatform.system;
-              config.allowUnfree = true;
-              overlays = [ ];
-            };
-          in
-          {
-            codex = master.codex;
-          }
-        )
-      ];
+      overlays = import ./overlays {
+        inherit inputs;
+        lib = inputs.nixpkgs.lib;
+      };
 
       mkPkgs =
         system:
@@ -94,7 +83,7 @@
               {
                 home.username = cfg.user;
                 home.homeDirectory = cfg.homeDir;
-                home.stateVersion = "25.11";
+                home.stateVersion = "26.05";
               }
             )
             ./modules/shared/home-manager.nix
