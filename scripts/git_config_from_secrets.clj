@@ -7,16 +7,13 @@
 
 (def ^:private home-dir "Home directory" (System/getenv "HOME"))
 
-(def ^:private config-file "Config file" (str home-dir "/.config/sops-nix/secrets/myapp.edn"))
+(def ^:private config-file "Config file" (System/getenv "PROFILE"))
+
+; (def ^:private config-file "Config file" (str home-dir "/.config/secrets/info.edn"))
 
 (def ^:private log-dir "Log directory" (str home-dir "/.cache/home-manager"))
 
-(def ^:private log-file "Log file" (str log-dir "/logs"))
-
-(def ^:private gitconfig-file "Git config file" (str home-dir "/.gitconfig"))
-
-(when (fs/exists? gitconfig-file)
-  (fs/delete gitconfig-file))
+(def ^:private log-file "Log file" (str log-dir "/git-from-secrets.log"))
 
 ; (fs/exists? env-file)
 
@@ -27,7 +24,7 @@
 
 ;; Create directory
 (when (not (fs/directory? log-dir))
-  (fs/create-dir log-dir))
+  (fs/create-dirs log-dir))
 
 (when (not (fs/exists? log-file))
   (fs/create-file log-file))
@@ -59,12 +56,16 @@
 (def ^:private config-structure (when (wait-for-file config-file)
                                   (get-edn-from-file config-file)))
 
-(def ^:private git-name (-> config-structure :git-name))
-(def ^:private git-email (-> config-structure :git-email))
-(def ^:private git-signing-key (-> config-structure :git-signing-key))
+(defn first-present [m & ks]
+  (some #(get m %) ks))
 
-; (def ^:private git-sign-key (-> config-structure :git-sign-key))
-; (def ^:private git-sign (-> config-structure :git-sign))
+(defn present-string? [v]
+  (and (string? v) (not (str/blank? v))))
+
+(def ^:private git-name (first-present config-structure :git/name :git-name))
+(def ^:private git-email (first-present config-structure :git/email :git-email))
+(def ^:private git-signing-key (first-present config-structure :git/signing-key :git-signing-key))
+(def ^:private git-sign (boolean (first-present config-structure :git/sign :git-sign)))
 
 (defn kw->git-key [k]
   (str (namespace k) "." (name k)))
@@ -78,13 +79,20 @@
   (log "[gitConfigFromSecrets] missing" config-file "- skipping")
   (System/exit 0))
 
-(->> {:user/name git-name
-      :user/email git-email
-      :user/signingkey git-signing-key
-      :commit/gpgsign true
-      :core/commitgraph true
-      :fetch/writecommitgraph true
-      :gc/writecommitgraph true}
+(->> (cond-> {:core/commitgraph true
+              :fetch/writecommitgraph true
+              :gc/writecommitgraph true}
+       (present-string? git-name)
+       (assoc :user/name git-name)
+
+       (present-string? git-email)
+       (assoc :user/email git-email)
+
+       (present-string? git-signing-key)
+       (assoc :user/signingkey git-signing-key)
+
+       git-sign
+       (assoc :commit/gpgsign true))
 
       ; credential.helper=osxkeychain
       ; http.sslcainfo=/etc/ssl/cert.pem

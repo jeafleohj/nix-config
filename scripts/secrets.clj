@@ -5,7 +5,7 @@
    [babashka.process :refer [shell]]
    [clojure.string :as str]))
 
-(def secret "secrets/env/myapp.edn.sops")
+(def secret "secrets/info/profile.edn.sops")
 (def sops-config "secrets/.sops.yaml")
 (def home-dir (or (System/getenv "HOME") (System/getProperty "user.home")))
 (def age-key (str home-dir "/.config/sops/age/keys.txt"))
@@ -66,7 +66,7 @@
 (defn init! []
   (fs/create-dirs (fs/parent secret))
   (when-not (fs/exists? secret)
-    (spit secret "{:git-name \"Your Name\"\n :git-email \"you@example.com\"\n :git-sign false\n :git-signing-key \"\"}\n"))
+    (spit secret "{:git/name \"Your Name\"\n :git/email \"you@example.com\"\n :git/sign false\n :git/signing-key \"\"\n\n :github/user \"your-user\"\n :github/email \"you@example.com\"\n :github/token \"\"}\n"))
   (println (str secret " ready (edit values, then: bb secrets:encrypt)")))
 
 (defn encrypt! []
@@ -105,7 +105,7 @@
     (if (= os-name "Darwin")
       (run! "sudo" "-H" "nix" "run" "nix-darwin" "--" "switch" "--flake" ".#darwin")
       (run! "nix" "run" "home-manager/master" "--" "switch" "--flake" ".#linux")))
-  (println "Materialized (if configured): ~/.config/secrets/myapp.env"))
+  (println "Materialized (if configured): ~/.config/secrets/info.edn"))
 
 (defn -main [& [cmd]]
   (case cmd

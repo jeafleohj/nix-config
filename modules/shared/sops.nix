@@ -7,11 +7,8 @@
 }:
 let
   isDarwin = pkgs.stdenv.isDarwin;
-  ednSecret = ../../secrets/env/myapp.edn.sops;
-  # Optional SSH private key for GitHub (encrypted with SOPS)
+  profileSecret = ../../secrets/info/profile.edn.sops;
   sshGithubKey = ../../secrets/ssh/github_id_ed25519.sops;
-  haveEdn = builtins.pathExists ednSecret;
-  haveSsh = builtins.pathExists sshGithubKey;
 in
 {
 
@@ -23,29 +20,24 @@ in
     SOPS_AGE_KEY_FILE = "${homeDir}/.config/sops/age/keys.txt";
   };
 
-  sops = {
-    age.keyFile = "${homeDir}/.config/sops/age/keys.txt";
-    environment = {
-      SOPS_AGE_KEY_FILE = "${homeDir}/.config/sops/age/keys.txt";
-      # Workaround for sops-nix issue #890 (empty PATH on Darwin)
-      PATH = lib.mkForce "/usr/bin:/bin:/usr/sbin:/sbin";
-    };
-    secrets = lib.mkMerge [
-      (lib.optionalAttrs haveEdn {
-        "myapp.edn" = {
-          sopsFile = ednSecret;
-          format = "binary";
-          mode = "0600";
-        };
-      })
-      (lib.optionalAttrs haveSsh {
-        "ssh/github_id_ed25519" = {
-          sopsFile = sshGithubKey;
-          format = "binary";
-          path = "${homeDir}/.ssh/id_ed25519_github";
-          mode = "0600";
-        };
-      })
-    ];
+  sops.age.keyFile = "${homeDir}/.config/sops/age/keys.txt";
+
+  sops.environment = {
+    SOPS_AGE_KEY_FILE = "${homeDir}/.config/sops/age/keys.txt";
+    # Workaround for sops-nix issue #890 (empty PATH on Darwin)
+    PATH = lib.mkForce "/usr/bin:/bin:/usr/sbin:/sbin";
+  };
+
+  sops.secrets."profile.edn" = {
+    sopsFile = profileSecret;
+    format = "binary";
+    mode = "0600";
+  };
+
+  sops.secrets."github_id_ed25519" = {
+    sopsFile = sshGithubKey;
+    format = "binary";
+    path = "${homeDir}/.ssh/id_ed25519_github";
+    mode = "0600";
   };
 }
