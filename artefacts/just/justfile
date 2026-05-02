@@ -9,6 +9,7 @@ import 'system/vm.just'
 
 import 'cloud/aws.just'
 import 'dev/neovim.just'
+import 'secrets/sops.just'
 
 set working-directory := x"~/nix-config"
 
