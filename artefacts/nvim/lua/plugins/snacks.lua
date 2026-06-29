@@ -32,6 +32,7 @@ return {
 
     toggle_keymap({
       { key = "e", command = function() snacks.explorer() end, desc = "Toggle explorer" },
+      { key = "z", command = function() snacks.zen.zoom() end, desc = "Toggle zoom" },
     })
 
     local file_maps = keymap_utils.prefix_keymap({

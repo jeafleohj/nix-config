@@ -1,8 +1,3 @@
--- Minimal Lazy.nvim setup with file explorer, theme, and Lua LSP
-
-vim.g.mapleader = " "
-vim.g.maplocalleader = " "
-
 -- Load basic options and keymaps first
 pcall(require, "config.options")
 pcall(require, "config.keymaps")
@@ -20,7 +15,6 @@ end
 
 -- Enable LSP as in nvim-config-master style (Neovim 0.11)
 pcall(require, "core.lsp")
-
 
 -- Helpers
 
