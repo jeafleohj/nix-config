@@ -24,6 +24,8 @@
     sops
     age
     awscli2
+    aws-cdk-cli
+    ssm-session-manager-plugin
     just
     pnpm
     nerd-fonts.jetbrains-mono
