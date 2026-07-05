@@ -27,6 +27,7 @@ in
   homebrew = {
     enable = true;
     casks = pkgs.callPackage ./casks.nix { };
+    brews = [ "tree-sitter-cli" ];
     onActivation = {
       autoUpdate = true;
       cleanup = "zap";

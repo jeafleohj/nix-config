@@ -125,7 +125,4 @@ in
   # Export absolute path so it works even if $XDG_DATA_HOME isn't inherited
   home.sessionVariables.TREE_SITTER_GRAMMARS_DIR = "${config.xdg.dataHome}/tree-sitter/grammars";
 
-  home.packages = with pkgs; [
-    tree-sitter
-  ];
 }
