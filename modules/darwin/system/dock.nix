@@ -47,9 +47,6 @@ in
       app = "/Applications/ChatGPT Atlas.app";
     }
     {
-      app = "/Applications/Codex.app";
-    }
-    {
       app = "${homeDir}/Applications/Home Manager Apps/Alacritty.app";
     }
     {

@@ -3,7 +3,6 @@ _: [
   "chatgpt-atlas"
   "chatgpt"
   "claude"
-  "codex-app"
   "codex"
   "discord"
   {
