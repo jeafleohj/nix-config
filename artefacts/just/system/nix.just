@@ -54,3 +54,12 @@ update-cask:
 [group('nix')]
 hm *ARGS:
     nix run home-manager/master -- {{ ARGS }}
+
+# Bootstrap nix-darwin on macOS
+[macos]
+[private]
+darwin-bootstrap:
+    sudo -H nix \
+        --extra-experimental-features nix-command \
+        --extra-experimental-features flakes \
+        run nix-darwin -- switch --flake .#darwin
