@@ -1,4 +1,0 @@
-interface:
-  display_name: "Conventional Commit Enhancer"
-  short_description: "Improve staged commits with better messages"
-  default_prompt: "Use $conventional-commit-enhancer to rewrite my draft commit from the staged changes."

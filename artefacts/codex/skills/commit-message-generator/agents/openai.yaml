@@ -1,0 +1,5 @@
+interface:
+  display_name: Commit Message Generator
+  short_description: Creates Conventional Commit messages from staged Git changes.
+  icon: git-commit
+  brand_color: '#2F6FED'
