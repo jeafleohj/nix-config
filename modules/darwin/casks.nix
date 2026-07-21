@@ -1,6 +1,5 @@
 _: [
   "brave-browser"
-  "chatgpt-atlas"
   "chatgpt"
   "claude"
   "codex"

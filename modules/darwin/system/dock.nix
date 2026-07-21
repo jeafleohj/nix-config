@@ -1,4 +1,4 @@
-{ homeDir, lib, ... }:
+{ homeDir, ... }:
 let
   tilesize = 60;
   largesize = (tilesize * 3) / 2;
@@ -44,7 +44,7 @@ in
       app = "/Applications/ChatGPT.app";
     }
     {
-      app = "/Applications/ChatGPT Atlas.app";
+      app = "/Applications/Firefox.app";
     }
     {
       app = "${homeDir}/Applications/Home Manager Apps/Alacritty.app";
