@@ -6,7 +6,7 @@
   ...
 }:
 let
-  isDarwin = pkgs.stdenv.isDarwin;
+  isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
   profileSecret = ../../secrets/info/profile.edn.sops;
   sshGithubKey = ../../secrets/ssh/github_id_ed25519.sops;
 in

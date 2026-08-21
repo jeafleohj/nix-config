@@ -8,7 +8,7 @@
 
 let
 
-  isDarwin = pkgs.stdenv.isDarwin;
+  isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
   gpgPrivateKey = ../../../secrets/gpg/private-key.asc.sops;
 in
 {
