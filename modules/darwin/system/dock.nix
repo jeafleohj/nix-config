@@ -47,7 +47,7 @@ in
       app = "/Applications/Firefox.app";
     }
     {
-      app = "${homeDir}/Applications/Home Manager Apps/Alacritty.app";
+      app = "${homeDir}/Applications/Home Manager Apps/Ghostty.app";
     }
     {
       app = "${homeDir}/Applications/Home Manager Apps/Emacs.app";

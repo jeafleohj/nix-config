@@ -5,8 +5,6 @@
     ./zellij.nix
   ];
 
-  programs.alacritty.enable = true;
-
   programs.wezterm.enable = true;
 
   programs.ghostty = {
@@ -14,7 +12,6 @@
     package = pkgs.ghostty-bin;
   };
 
-  xdg.configFile."alacritty".source = paths.dotfiles + "/alacritty";
-
+  xdg.configFile."ghostty/config".source = paths.dotfiles + "/ghostty/config";
   xdg.configFile."wezterm".source = paths.dotfiles + "/wezterm";
 }

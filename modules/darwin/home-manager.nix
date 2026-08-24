@@ -1,7 +1,4 @@
 {
-  config,
-  pkgs,
-  lib,
   user,
   homeDir,
   paths,
@@ -48,28 +45,6 @@
         };
 
         launchd.agents = {
-          # open-alacritty = {
-          #   enable = true;
-          #   config = {
-          #     ProgramArguments = [
-          #       "/usr/bin/open"
-          #       "-a"
-          #       "${homeDir}/Applications/Home Manager Apps/Alacritty.app"
-          #     ];
-          #     RunAtLoad = true;
-          #   };
-          # };
-          # open-chatgpt-atlas = {
-          #   enable = true;
-          #   config = {
-          #     ProgramArguments = [
-          #       "/usr/bin/open"
-          #       "-a"
-          #       "/Applications/ChatGPT Atlas.app"
-          #     ];
-          #     RunAtLoad = true;
-          #   };
-          # };
         };
       };
   };

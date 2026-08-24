@@ -1,0 +1,36 @@
+font-family = JetBrainsMono Nerd Font
+font-size = 13
+background = 000000
+foreground = c5c8c6
+background-opacity = 0.7
+cursor-style = block
+macos-option-as-alt = left
+mouse-scroll-multiplier = 3
+# Keep a roughly equivalent large in-memory history.
+scrollback-limit = 30000000
+window-padding-x = 0
+window-padding-y = 0
+selection-background = c5c8c6
+selection-foreground = 000000
+
+palette = 0=1d1f21
+palette = 1=ff000f
+palette = 2=8ce10b
+palette = 3=ffb900
+palette = 4=008df8
+palette = 5=6d43a6
+palette = 6=00d8eb
+palette = 7=ffffff
+palette = 8=666666
+palette = 9=d54e53
+palette = 10=b9ca4a
+palette = 11=e7c547
+palette = 12=7aa6da
+palette = 13=c397d8
+palette = 14=70c0b1
+palette = 15=eaeaea
+
+keybind = ctrl+0=reset_font_size
+keybind = ctrl+plus=increase_font_size:1
+keybind = ctrl+minus=decrease_font_size:1
+keybind = ctrl+shift+s=toggle_secure_input
