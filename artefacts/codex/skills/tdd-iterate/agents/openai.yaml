@@ -1,0 +1,8 @@
+interface:
+  display_name: TDD Iterate
+  short_description: Improve code through small test-driven cycles
+  default_prompt: Use $tdd-iterate to implement or improve this behavior through small, verified red-green-refactor cycles.
+  icon_small: ./assets/icon.svg
+  icon_large: ./assets/icon.svg
+policy:
+  allow_implicit_invocation: true
