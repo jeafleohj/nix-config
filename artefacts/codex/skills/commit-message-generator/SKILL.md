@@ -98,8 +98,13 @@ Body style:
 
 - Prefer one concise paragraph that captures the intent, the visible impact, and any relevant tradeoff or follow-up.
 - Use 1-3 short bullet points only when they add clarity for multi-part changes, migrations, or notable edge cases.
-- Wrap body text at the standard commit-message width, roughly 72 columns, so
-  paragraphs remain readable instead of becoming a single long line.
+- Treat line wrapping as a formatting requirement: wrap every body paragraph
+  and bullet at the standard commit-message width, roughly 72 columns. Wrap
+  footer explanations the same way. Never output a long paragraph, bullet, or
+  footer explanation as one unwrapped physical line.
+- Keep a blank line between the subject and body, and between separate body
+  paragraphs or sections. For wrapped bullets, put continuation text on its
+  own indented line so the list remains readable.
 - Keep the body rich enough to explain the change without mechanically listing files.
 - Do not describe every file mechanically.
 - Do not claim tests were run unless the diff or user context proves it.
@@ -169,5 +174,6 @@ refactor(payments): split payment processing helpers
 ```text
 feat(api)!: require explicit account id for transfers
 
-BREAKING CHANGE: transfer requests must now include `accountId`; requests without it are rejected during validation.
+BREAKING CHANGE: transfer requests must now include `accountId`; requests
+without it are rejected during validation.
 ```
