@@ -23,6 +23,10 @@ Generate a precise Conventional Commit message from the current repository conte
 4. Produce one recommended commit message.
 5. Include a body only when the title alone would hide meaningful context, rationale, migration notes, behavior changes, or multiple distinct changes.
 6. Mention uncertainty briefly when the diff is ambiguous.
+7. Before returning or applying a message, validate the physical width of every
+   subject and body line. Keep the subject at or below 72 characters and wrap
+   body prose to about 72 columns. A long `-m` paragraph is not acceptable even
+   when the rendered commit viewer wraps it visually.
 
 ## Required git inspection
 
@@ -102,6 +106,17 @@ Body style:
   and bullet at the standard commit-message width, roughly 72 columns. Wrap
   footer explanations the same way. Never output a long paragraph, bullet, or
   footer explanation as one unwrapped physical line.
+- For a multiline commit or reword, do not pass escaped `\n` sequences through
+  `git -m` or another command argument: some shells and CLI wrappers preserve
+  them literally. Create a temporary message file with the complete message
+  and actual newline characters, then apply it with `git commit -F <file>` or
+  `git commit --amend -F <file>`. Use the available file-writing tool to
+  populate the file; do not assume shell quoting converted `\n` to line
+  breaks. Remove the temporary file after the commit succeeds.
+- After commit or amend, inspect `git show -s --format=%B HEAD`. Confirm the
+  body appears on separate physical lines (not containing literal `\n`), and
+  verify with a line-length check that no subject or body line exceeds 72
+  characters; correct the message if any line is too long.
 - Keep a blank line between the subject and body, and between separate body
   paragraphs or sections. For wrapped bullets, put continuation text on its
   own indented line so the list remains readable.
@@ -109,6 +124,20 @@ Body style:
 - Do not describe every file mechanically.
 - Do not claim tests were run unless the diff or user context proves it.
 - If tests are visible in the diff, mention what coverage was added or updated.
+
+## Rewording an existing commit
+
+- If the user asks to reword a commit, inspect the target commit itself with
+  `git show --stat --format=fuller <commit>` and its diff; staged changes may
+  be empty or unrelated. Do not create an `amend!`/fixup commit unless the
+  user specifically asks for one.
+- For the latest commit, prepare the replacement message in a temporary file
+  with real line breaks and run `git commit --amend -F <file>`. For an older
+  commit, use an interactive rebase with `reword` on the exact target, taking
+  care to preserve unrelated commits and local work.
+- Rewriting a commit already pushed changes remote history. Only force-push
+  when the user has authorized updating that pushed commit, and prefer
+  `--force-with-lease`.
 
 ## Output format
 
