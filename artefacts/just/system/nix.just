@@ -41,7 +41,8 @@ expire-generations:
 # Update flake inputs (nixpkgs, home-manager, etc.)
 [group('nix')]
 update:
-    nix flake update
+    @ulimit -n 4096
+    @nix flake update
 
 # Update flake input homebrew-cask
 [group('nix')]
