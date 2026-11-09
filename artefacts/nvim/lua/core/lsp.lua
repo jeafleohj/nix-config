@@ -77,7 +77,7 @@ vim.api.nvim_create_autocmd("LspAttach", {
 
   group = vim.api.nvim_create_augroup("UserLspConfig", {}),
 
-  callback = function()
+  callback = function(event)
     local modes = { "n", "v" }
 
     ---@type KeymapUtils
@@ -87,8 +87,9 @@ vim.api.nvim_create_autocmd("LspAttach", {
       desc = "LSP",
       mode = modes,
       prefix = "l",
+      buffer = event.buf,
     })
-    vim.keymap.set({ "n", "v" }, "<leader>d", vim.diagnostic.open_float, { desc = "Diagnostic" })
+    vim.keymap.set(modes, "<leader>d", vim.diagnostic.open_float, { buffer = event.buf, desc = "Diagnostic" })
 
     local snacks = require("snacks")
 
@@ -177,7 +178,8 @@ vim.api.nvim_create_user_command("LspInfo", function()
     table.insert(lines, "Attached clients:")
     for _, client in ipairs(clients) do
       local root = client.root_dir or "<unknown root>"
-      table.insert(lines, ("- %s (id=%d) root=%s"):format(client.name, client.id, root))
+      local version = client.server_info and client.server_info.version or "<unknown>"
+      table.insert(lines, ("- %s (id=%d, version=%s) root=%s"):format(client.name, client.id, version, root))
     end
   end
 
