@@ -12,6 +12,6 @@
     package = pkgs.ghostty-bin;
   };
 
-  xdg.configFile."ghostty/config".source = paths.dotfiles + "/ghostty/config";
+  xdg.configFile."ghostty".source = paths.dotfiles + "/ghostty";
   xdg.configFile."wezterm".source = paths.dotfiles + "/wezterm";
 }
