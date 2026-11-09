@@ -111,7 +111,7 @@
           modules = [
             {
               nixpkgs = {
-                overlays = overlays;
+                inherit overlays;
                 config.allowUnfree = true;
               };
             }
