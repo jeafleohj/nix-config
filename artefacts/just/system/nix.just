@@ -41,8 +41,11 @@ expire-generations:
 # Update flake inputs (nixpkgs, home-manager, etc.)
 [group('nix')]
 update:
-    @ulimit -n 4096
-    @nix flake update
+    #!/usr/bin/env bash
+    set -euo pipefail
+    ulimit -n 4096
+    echo "Updating flake inputs..."
+    nix flake update
 
 # Update flake input homebrew-cask
 [group('nix')]
