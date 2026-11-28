@@ -13,6 +13,8 @@ _: [
   "figma"
   "firefox"
   "nosql-workbench"
+  "roblox"
+  "robloxstudio"
   "spotify"
   "whatsapp"
 ]
