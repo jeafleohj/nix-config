@@ -1,9 +1,9 @@
-;;;; #!/usr/bin/env bb
 (ns scripts.secrets
   (:require
    [babashka.fs :as fs]
    [babashka.process :refer [shell]]
-   [clojure.string :as str]))
+   [clojure.string :as str]
+   [cheshire.core :as json]))
 
 (def secret "secrets/info/profile.edn.sops")
 (def sops-config "secrets/.sops.yaml")
@@ -20,20 +20,15 @@
 (defn need [pred msg]
   (when-not pred (fail msg)))
 
-(defn encrypted? [p]
-  (when (fs/exists? p)
-    (let [txt (slurp p)]
-      (or (re-find #"(?m)^(sops:|sops_)" txt)
-          (str/includes? txt "-----BEGIN AGE ENCRYPTED FILE-----")))))
-
-(defn json-wrapped? [p]
-  (when (fs/exists? p)
-    (some->> (slurp p)
-             (str/split-lines)
-             (remove #(re-matches #"\s*(#.*)?$" %))
-             (first)
-             (str/trim)
-             (#(str/starts-with? % "{")))))
+(defn encrypted? [path]
+  (boolean
+   (when (fs/exists? path)
+     (try
+       (let [document (json/parse-string (slurp path) true)]
+         (and (map? (:sops document))
+              (string? (:data document))
+              (str/starts-with? (:data document) "ENC[")))
+       (catch Exception _ false)))))
 
 (defn merged-env []
   (let [base (into {} (System/getenv))
@@ -44,39 +39,42 @@
         base (if (or (contains? base "SOPS_EDITOR") (contains? base "EDITOR"))
                base
                (assoc base "SOPS_EDITOR" "vi"))]
-    (merge base env-overrides)))
+    (merge env-overrides base)))
+
+(defn execute!
+  "Run an argument vector, preserving the caller environment and exit status."
+  [args {:keys [out allowed] :or {out :inherit allowed #{0}}}]
+  (let [result (apply shell {:env (merged-env) :out out :err :inherit :continue true} args)]
+    (when-not (contains? allowed (:exit result))
+      (System/exit (:exit result)))
+    result))
 
 (defn run! [& args]
-  (let [{:keys [exit]} (apply shell {:env (merged-env) :out :inherit :err :inherit :continue true} args)]
-    (when (not (zero? exit))
-      (System/exit exit))))
+  (execute! args {}))
 
 (defn run-allow! [allowed & args]
-  (let [{:keys [exit]} (apply shell {:env (merged-env) :out :inherit :err :inherit :continue true} args)
-        allowed-set (set allowed)]
-    (when (and (not (zero? exit)) (not (contains? allowed-set exit)))
-      (System/exit exit))))
+  (execute! args {:allowed (conj (set allowed) 0)}))
 
-(defn capture! [& args]
-  (let [{:keys [exit out]} (apply shell {:env (merged-env) :out :string :err :inherit :continue true} args)]
-    (when (not (zero? exit))
-      (System/exit exit))
-    out))
+(defn sops-args [& args]
+  (into ["sops" "--config" (get (merged-env) "SOPS_CONFIG")
+         "--input-type" "binary" "--output-type" "binary"] args))
 
 (defn init! []
   (fs/create-dirs (fs/parent secret))
   (when-not (fs/exists? secret)
-    (spit secret "{:git/name \"Your Name\"\n :git/email \"you@example.com\"\n :git/sign false\n :git/signing-key \"\"\n\n :github/user \"your-user\"\n :github/email \"you@example.com\"\n :github/token \"\"}\n"))
+    (fs/create-file secret {:posix-file-permissions "rw-------"})
+    (spit secret "{:git/name \"Your Name\"\n :git/email \"you@example.com\"\n :git/sign true\n :git/signing-key \"\"\n\n :github/user \"your-user\"\n :github/email \"you@example.com\"\n :github/token \"\"}\n"))
   (println (str secret " ready (edit values, then: bb secrets:encrypt)")))
 
 (defn encrypt! []
   (need (fs/exists? secret) (str "Missing " secret " (run: bb secrets:init)"))
-  (need (fs/exists? sops-config) (str "Missing " sops-config " (set recipients)"))
+  (need (fs/exists? (get (merged-env) "SOPS_CONFIG"))
+        (str "Missing " (get (merged-env) "SOPS_CONFIG") " (set recipients)"))
   (if (encrypted? secret)
     (println "File appears ENCRYPTED:" secret)
     (do
       (println "Encrypting as binary...")
-      (run! "sops" "--input-type" "binary" "--output-type" "binary" "-e" "-i" secret)
+      (apply run! (sops-args "-e" "-i" secret))
       (println "Encrypted:" secret))))
 
 (defn status! []
@@ -86,25 +84,23 @@
 
 (defn decrypt! []
   (need (fs/exists? secret) (str "Missing " secret))
-  (run! "sops" "-d" secret))
+  (apply run! (sops-args "-d" secret)))
 
-;; FIX: Correct input-type and output-type
 (defn edit! []
   (need (fs/exists? secret) (str "Missing " secret " (run: bb secrets:init)"))
-  (need (fs/exists? sops-config) (str "Missing " sops-config " (set recipients)"))
+  (need (fs/exists? (get (merged-env) "SOPS_CONFIG"))
+        (str "Missing " (get (merged-env) "SOPS_CONFIG") " (set recipients)"))
   ;; sops exits 200 when file didn't change; treat as success
-  (run-allow! [200] "sops" "--input-type" "binary" "--output-type" "binary" secret))
+  (apply run-allow! [200] (sops-args secret)))
 
 (defn key! []
-  (need (fs/exists? age-key) (str "Missing " age-key " (generate with: age-keygen -o " age-key ")"))
-  (run! "age-keygen" "-y" age-key))
+  (let [key-file (get (merged-env) "SOPS_AGE_KEY_FILE")]
+    (need (fs/exists? key-file) (str "Missing " key-file " (generate with: age-keygen -o " key-file ")"))
+    (run! "age-keygen" "-y" key-file)))
 
 (defn apply! []
-  ;; Apply via nix-darwin on macOS, HM on Linux (match Justfile)
-  (let [os-name (-> (capture! "uname" "-s") str/trim)]
-    (if (= os-name "Darwin")
-      (run! "sudo" "-H" "nix" "run" "nix-darwin" "--" "switch" "--flake" ".#darwin")
-      (run! "nix" "run" "home-manager/master" "--" "switch" "--flake" ".#linux")))
+  ;; Keep platform selection and target overrides in the existing Just recipe.
+  (run! "just" "switch")
   (println "Materialized (if configured): ~/.config/secrets/info.edn"))
 
 (defn -main [& [cmd]]

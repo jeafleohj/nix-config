@@ -1,0 +1,11 @@
+{:paths ["."]
+ :tasks
+ {:requires ([scripts.secrets :as s])
+  secrets:init    {:doc "Create a profile template" :task (s/init!)}
+  secrets:encrypt {:doc "Encrypt the profile in place" :task (s/encrypt!)}
+  secrets:status  {:doc "Show profile encryption status" :task (s/status!)}
+  secrets:decrypt {:doc "Decrypt the profile to stdout" :task (s/decrypt!)}
+  secrets:edit    {:doc "Edit the profile with SOPS" :task (s/edit!)}
+  secrets:key     {:doc "Show the age public recipient" :task (s/key!)}
+  secrets:apply   {:doc "Apply the Nix configuration" :task (s/apply!)}
+  test           {:doc "Run script regression tests" :task (load-file "test/scripts_test.clj")}}}

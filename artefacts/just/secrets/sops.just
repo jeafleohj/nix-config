@@ -1,36 +1,36 @@
 [group('secrets')]
 secrets-init:
-    @bb -cp . -m scripts.secrets init
+    @bb secrets:init
 
 # Encrypt the working secret in-place using SOPS
 [group('secrets')]
 secrets-encrypt:
-    @bb -cp . -m scripts.secrets encrypt
+    @bb secrets:encrypt
 
 # Show whether the secret looks encrypted
 [group('secrets')]
 secrets-status:
-    @bb -cp . -m scripts.secrets status
+    @bb secrets:status
 
 # Decrypt to stdout (do not write to disk). Useful for quick checks.
 [group('secrets')]
 secrets-decrypt:
-    bb -cp . -m scripts.secrets decrypt | sed -n '1,50p'
+    bb secrets:decrypt | sed -n '1,50p'
 
 # Show your age public recipient derived from your keyfile
 [group('secrets')]
 secrets-key:
-    bb -cp . -m scripts.secrets key
+    bb secrets:key
 
 # Edit the profile EDN secret in-place (opens $EDITOR via sops)
 [group('secrets')]
 secrets-edit:
-    bb -cp . -m scripts.secrets edit
+    bb secrets:edit
 
 # Apply HM, which will materialize ~/.config/secrets/info.edn if the encrypted file exists
 [group('secrets')]
 secrets-apply:
-    bb -cp . -m scripts.secrets apply
+    bb secrets:apply
 
 # Encrypt a binary file with SOPS (usage: just encrypt-binary /tmp/src /path/in/secrets/output.sops)
 [group('secrets')]

@@ -1,102 +1,92 @@
 (ns git-config-from-secrets
-  (:require
-   [babashka.fs :as fs]
-   [babashka.process :refer [sh]]
-   [clojure.edn :as edn]
-   [clojure.string :as str]))
-
-(def ^:private home-dir "Home directory" (System/getenv "HOME"))
-
-(def ^:private config-file "Config file" (System/getenv "PROFILE"))
-
-; (def ^:private config-file "Config file" (str home-dir "/.config/secrets/info.edn"))
-
-(def ^:private log-dir "Log directory" (str home-dir "/.cache/home-manager"))
-
-(def ^:private log-file "Log file" (str log-dir "/git-from-secrets.log"))
-
-; (fs/exists? env-file)
-
-(defn get-edn-from-file "Function to get edn structure" [filepath]
-  (-> filepath
-      slurp
-      edn/read-string))
-
-;; Create directory
-(when (not (fs/directory? log-dir))
-  (fs/create-dirs log-dir))
-
-(when (not (fs/exists? log-file))
-  (fs/create-file log-file))
-
-(spit log-file "")
-
-(defn log
-  "Logging"
-  [& xs]
-  (spit log-file (str (str/join " " xs) "\n") :append true))
-
-(def ^:private max-wait-ms 5000)
-(def ^:private wait-step-ms 250)
-(def ^:private post-wait-sleep-ms 2000)
-
-(defn wait-for-file [path]
-  (loop [elapsed 0]
-    (if (fs/exists? path)
-      (do
-        (when (pos? post-wait-sleep-ms)
-          (Thread/sleep post-wait-sleep-ms))
-        true)
-      (if (>= elapsed max-wait-ms)
-        false
-        (do
-          (Thread/sleep wait-step-ms)
-          (recur (+ elapsed wait-step-ms)))))))
-
-(def ^:private config-structure (when (wait-for-file config-file)
-                                  (get-edn-from-file config-file)))
+  (:require [babashka.fs :as fs]
+            [babashka.process :as process]
+            [clojure.edn :as edn]
+            [clojure.java.io :as io]
+            [clojure.string :as str]))
 
 (defn first-present [m & ks]
-  (some #(get m %) ks))
+  (when-let [k (first (filter #(contains? m %) ks))]
+    (get m k)))
 
 (defn present-string? [v]
   (and (string? v) (not (str/blank? v))))
 
-(def ^:private git-name (first-present config-structure :git/name :git-name))
-(def ^:private git-email (first-present config-structure :git/email :git-email))
-(def ^:private git-signing-key (first-present config-structure :git/signing-key :git-signing-key))
-(def ^:private git-sign (boolean (first-present config-structure :git/sign :git-sign)))
+(defn managed-config
+  "Build managed Git settings. Commit signing always uses OpenPGP."
+  [profile gpg-program]
+  (reduce (fn [settings [git-key keys]]
+            (let [value (apply first-present profile keys)]
+              (cond-> settings
+                (present-string? value) (assoc git-key value))))
+          {"core.commitgraph" "true"
+           "fetch.writecommitgraph" "true"
+           "gc.writecommitgraph" "true"
+           "commit.gpgsign" "true"
+           "gpg.format" "openpgp"
+           "gpg.program" gpg-program
+           "gpg.openpgp.program" gpg-program}
+          [["user.name" [:git/name :git-name]]
+           ["user.email" [:git/email :git-email]]
+           ["user.signingkey" [:git/signing-key :git-signing-key]]]))
 
-(defn kw->git-key [k]
-  (str (namespace k) "." (name k)))
+(defn- read-profile-map [path]
+  (with-open [reader (java.io.PushbackReader. (io/reader path))]
+    (let [eof (Object.)
+          profile (edn/read {:eof eof} reader)]
+      (when-not (map? profile)
+        (throw (ex-info "Profile must be an EDN map" {})))
+      (when-not (identical? eof (edn/read {:eof eof} reader))
+        (throw (ex-info "Profile must contain exactly one EDN map" {})))
+      profile)))
 
-(defn git-config-cmds [m]
-  (for [[k v] m]
-    ["git" "config" "--global" (kw->git-key k) (str v)]))
+(defn read-profile
+  "Wait briefly for sops-nix materialization; never log profile contents."
+  [path timeout-ms]
+  (when (present-string? path)
+    (loop [remaining timeout-ms]
+      (cond
+        (fs/exists? path)
+        (read-profile-map path)
 
-(log "[gitConfigFromSecrets] start")
-(when-not config-structure
-  (log "[gitConfigFromSecrets] missing" config-file "- skipping")
-  (System/exit 0))
+        (pos? remaining)
+        (let [delay-ms (min 250 remaining)]
+          (Thread/sleep delay-ms)
+          (recur (- remaining delay-ms)))
 
-(->> (cond-> {:core/commitgraph true
-              :fetch/writecommitgraph true
-              :gc/writecommitgraph true}
-       (present-string? git-name)
-       (assoc :user/name git-name)
+        :else nil))))
 
-       (present-string? git-email)
-       (assoc :user/email git-email)
+(defn apply-config! [git settings log!]
+  (doseq [[key value] (sort-by key settings)]
+    (let [{:keys [exit]} @(process/process [git "config" "--global" key value]
+                                         {:out :string :err :string})]
+      (when-not (zero? exit)
+        (log! (str "failed to set " key " (exit " exit ")"))
+        (throw (ex-info "Git configuration failed" {:exit exit}))))))
 
-       (present-string? git-signing-key)
-       (assoc :user/signingkey git-signing-key)
+(defn -main [& _]
+  (let [home (or (System/getenv "HOME") (System/getProperty "user.home"))
+        path (or (System/getenv "PROFILE") (str home "/.config/secrets/info.edn"))
+        log-dir (str home "/.cache/home-manager")
+        log-file (str log-dir "/git-from-secrets.log")
+        git (or (System/getenv "GIT_PROGRAM") "git")
+        gpg (or (System/getenv "GPG_PROGRAM") "gpg")]
+    (fs/create-dirs log-dir)
+    (spit log-file "[gitConfigFromSecrets] start\n")
+    (let [log! #(spit log-file (str "[gitConfigFromSecrets] " % "\n") :append true)]
+      (try
+        (let [profile (read-profile path 5000)]
+          (when-not profile
+            (log! "profile missing; applying mandatory signing settings without identity"))
+          (apply-config! git (managed-config profile gpg) log!)
+          (log! "complete"))
+        (catch Exception _
+          ;; EDN parser errors may contain secret values, so keep diagnostics generic.
+          (log! "activation failed; check profile syntax, Git executable, and config permissions")
+          (binding [*out* *err*]
+            (println "Git configuration failed; see" log-file))
+          (System/exit 1))))))
 
-       git-sign
-       (assoc :commit/gpgsign true))
-
-      ; credential.helper=osxkeychain
-      ; http.sslcainfo=/etc/ssl/cert.pem
-     git-config-cmds
-     (map (fn [cmd]
-            (apply sh cmd)))
-     dorun)
+;; Preserve the direct-file invocation used by Home Manager without load-time effects.
+(when (= *file* (System/getProperty "babashka.file"))
+  (-main))
