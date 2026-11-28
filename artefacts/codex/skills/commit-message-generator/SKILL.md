@@ -19,11 +19,22 @@ Generate a precise Conventional Commit message from the current repository conte
    - current branch name
    - recent commit style
    - detected package/framework files when available
-3. Infer the best Conventional Commit type and optional scope.
-4. Produce one recommended commit message.
-5. Include a body only when the title alone would hide meaningful context, rationale, migration notes, behavior changes, or multiple distinct changes.
-6. Mention uncertainty briefly when the diff is ambiguous.
-7. Before returning or applying a message, validate the physical width of every
+3. Draft one recommended message from the gathered context.
+   - Prefer the newest available GPT Luna model. Use the session's model list
+     when exposed. Otherwise, if present, use the picker-visible entries
+     (`visibility: list`) in `models_cache.json` under the active Codex home
+     (`CODEX_HOME`, or the client's default). Compare GPT version components
+     numerically and use the exact Luna model ID from the list.
+   - If the selected model is already active, draft directly. Otherwise, spawn
+     one subagent with the selected Luna model ID and its default reasoning
+     effort. Give it the staged context and the message rules below. Ask it to
+     return only a draft and any material uncertainty.
+   - Wait for the draft and check it against the staged changes. If you cannot
+     identify an available Luna model or delegation fails, draft directly in
+     the current chat.
+4. Include a body only when the title alone would hide meaningful context, rationale, migration notes, behavior changes, or multiple distinct changes.
+5. Mention uncertainty briefly when the diff is ambiguous.
+6. Before returning or applying a message, validate the physical width of every
    subject and body line. Keep the subject at or below 72 characters and wrap
    body prose to about 72 columns. A long `-m` paragraph is not acceptable even
    when the rendered commit viewer wraps it visually.
