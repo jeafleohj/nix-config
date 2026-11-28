@@ -1,11 +1,14 @@
 ---
 name: commit-message-generator
-description: generate high-quality git commit messages from the current repository context and staged changes. use when the user asks for a commit message, conventional commit, git commit title/body, or asks to summarize staged changes. the skill should inspect staged changes with git diff --cached, infer the most accurate conventional commit type and optional scope, include a body only when it adds useful context, and avoid inventing information not present in the repository or diff.
+description: Draft or review Conventional Commit messages using staged Git changes or the diff of a specific existing commit. Use for commit subjects, bodies, suggested rewrites, and summaries of staged changes. Return the message as text.
 ---
 
 # Commit Message Generator
 
 Generate a precise Conventional Commit message from the current repository context and staged changes.
+
+The deliverable is message text. Use read-only Git commands to gather
+context and return the validated message to the caller.
 
 ## Default workflow
 
@@ -19,25 +22,16 @@ Generate a precise Conventional Commit message from the current repository conte
    - current branch name
    - recent commit style
    - detected package/framework files when available
-3. Draft one recommended message from the gathered context.
-   - Prefer the newest available GPT Luna model. Use the session's model list
-     when exposed. Otherwise, if present, use the picker-visible entries
-     (`visibility: list`) in `models_cache.json` under the active Codex home
-     (`CODEX_HOME`, or the client's default). Compare GPT version components
-     numerically and use the exact Luna model ID from the list.
-   - If the selected model is already active, draft directly. Otherwise, spawn
-     one subagent with the selected Luna model ID and its default reasoning
-     effort. Give it the staged context and the message rules below. Ask it to
-     return only a draft and any material uncertainty.
-   - Wait for the draft and check it against the staged changes. If you cannot
-     identify an available Luna model or delegation fails, draft directly in
-     the current chat.
+3. Infer the Conventional Commit type and optional scope from the staged
+   changes, then draft one message. If the user supplies a message, keep its
+   wording where it is accurate and well structured. Preserve its intent,
+   supported details, and footers. Adjust only what the diff or the format
+   requires.
 4. Include a body only when the title alone would hide meaningful context, rationale, migration notes, behavior changes, or multiple distinct changes.
 5. Mention uncertainty briefly when the diff is ambiguous.
-6. Before returning or applying a message, validate the physical width of every
+6. Before returning a message, validate the physical width of every
    subject and body line. Keep the subject at or below 72 characters and wrap
-   body prose to about 72 columns. A long `-m` paragraph is not acceptable even
-   when the rendered commit viewer wraps it visually.
+   body prose to about 72 columns. Use actual line breaks in multiline text.
 
 ## Required git inspection
 
@@ -117,17 +111,6 @@ Body style:
   and bullet at the standard commit-message width, roughly 72 columns. Wrap
   footer explanations the same way. Never output a long paragraph, bullet, or
   footer explanation as one unwrapped physical line.
-- For a multiline commit or reword, do not pass escaped `\n` sequences through
-  `git -m` or another command argument: some shells and CLI wrappers preserve
-  them literally. Create a temporary message file with the complete message
-  and actual newline characters, then apply it with `git commit -F <file>` or
-  `git commit --amend -F <file>`. Use the available file-writing tool to
-  populate the file; do not assume shell quoting converted `\n` to line
-  breaks. Remove the temporary file after the commit succeeds.
-- After commit or amend, inspect `git show -s --format=%B HEAD`. Confirm the
-  body appears on separate physical lines (not containing literal `\n`), and
-  verify with a line-length check that no subject or body line exceeds 72
-  characters; correct the message if any line is too long.
 - Keep a blank line between the subject and body, and between separate body
   paragraphs or sections. For wrapped bullets, put continuation text on its
   own indented line so the list remains readable.
@@ -136,19 +119,10 @@ Body style:
 - Do not claim tests were run unless the diff or user context proves it.
 - If tests are visible in the diff, mention what coverage was added or updated.
 
-## Rewording an existing commit
+## Drafting a reword for an existing commit
 
-- If the user asks to reword a commit, inspect the target commit itself with
-  `git show --stat --format=fuller <commit>` and its diff; staged changes may
-  be empty or unrelated. Do not create an `amend!`/fixup commit unless the
-  user specifically asks for one.
-- For the latest commit, prepare the replacement message in a temporary file
-  with real line breaks and run `git commit --amend -F <file>`. For an older
-  commit, use an interactive rebase with `reword` on the exact target, taking
-  care to preserve unrelated commits and local work.
-- Rewriting a commit already pushed changes remote history. Only force-push
-  when the user has authorized updating that pushed commit, and prefer
-  `--force-with-lease`.
+Inspect the target commit with `git show --stat --format=fuller <commit>`
+and its diff. Use that commit as context for the replacement message.
 
 ## Output format
 
@@ -162,7 +136,8 @@ For a single recommended message, output exactly:
 
 If the user asks for alternatives, provide up to 3 options and label them by intent.
 
-If the staged diff is empty, say that there are no staged changes and suggest staging files first.
+If a request is based on the index and the staged diff is empty, say that
+there are no staged changes and suggest staging files first.
 
 If the diff is too large or truncated, generate the best message from the available stats and visible diff, and explicitly say the result is based on partial context.
 
@@ -170,8 +145,8 @@ If the diff is too large or truncated, generate the best message from the availa
 
 Before answering, verify:
 
-- The message is based on `git diff --cached`, not unstaged files.
-- The type matches the dominant intent of the staged changes.
+- The message is based on the staged diff or the specified existing commit.
+- The type matches the dominant intent of the change.
 - The scope is present only when it is genuinely supported.
 - The subject uses imperative mood, for example `add`, `fix`, `update`, `remove`, `handle`.
 - The body adds context instead of repeating the subject.
