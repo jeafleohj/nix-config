@@ -3,7 +3,8 @@
    [babashka.fs :as fs]
    [babashka.process :refer [shell]]
    [clojure.string :as str]
-   [cheshire.core :as json]))
+   [cheshire.core :as json])
+  (:import [java.nio.file FileAlreadyExistsException]))
 
 (def secret "secrets/info/profile.edn.sops")
 (def sops-config "secrets/.sops.yaml")
@@ -60,10 +61,18 @@
          "--input-type" "binary" "--output-type" "binary"] args))
 
 (defn init! []
-  (fs/create-dirs (fs/parent secret))
-  (when-not (fs/exists? secret)
-    (fs/create-file secret {:posix-file-permissions "rw-------"})
-    (spit secret "{:git/name \"Your Name\"\n :git/email \"you@example.com\"\n :git/sign true\n :git/signing-key \"\"\n\n :github/user \"your-user\"\n :github/email \"you@example.com\"\n :github/token \"\"}\n"))
+  (let [dir (fs/parent secret)]
+    (fs/create-dirs dir)
+    (when-not (fs/exists? secret)
+      (let [temp (fs/create-temp-file {:dir dir :posix-file-permissions "rw-------"})]
+        (try
+          (spit (str temp) "{:git/name \"Your Name\"\n :git/email \"you@example.com\"\n :git/sign true\n :git/signing-key \"\"\n\n :github/user \"your-user\"\n :github/email \"you@example.com\"\n :github/token \"\"}\n")
+          ;; Publish the complete template without replacing a competing profile.
+          (try
+            (fs/create-link secret temp)
+            (catch FileAlreadyExistsException _ nil))
+          (finally
+            (fs/delete-if-exists temp))))))
   (println (str secret " ready (edit values, then: bb secrets:encrypt)")))
 
 (defn encrypt! []
