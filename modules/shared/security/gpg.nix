@@ -19,8 +19,8 @@ in
     enable = true;
     pinentry.package = if isDarwin then pkgs.pinentry_mac else pkgs.pinentry;
     extraConfig = ''
-      default-cache-ttl 300
-      max-cache-ttl 1800
+      default-cache-ttl 7200   # 2 hours without using the key
+      max-cache-ttl 14400      # 4 hours max in total
       no-allow-external-cache
     '';
   };
