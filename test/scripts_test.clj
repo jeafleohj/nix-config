@@ -4,8 +4,7 @@
             [clojure.edn :as edn]
             [clojure.test :refer [deftest is run-tests]]
             [clojure.string :as str]
-            [scripts.secrets :as secrets])
-  (:import [java.util.concurrent CountDownLatch TimeUnit]))
+            [scripts.secrets :as secrets]))
 
 (load-file "scripts/git_config_from_secrets.clj")
 (alias 'git 'git-config-from-secrets)
@@ -37,28 +36,24 @@
         (is (= original (slurp profile))
             "Initializing again must never overwrite an existing profile")))))
 
-(deftest concurrent-initialization-succeeds
+(deftest initialization-succeeds-when-another-initializer-publishes-first
   (with-temp-dir
     (fn [dir]
       (let [profile (str (fs/path dir "profile.edn.sops"))
-            missing-checks (CountDownLatch. 2)
-            exists? fs/exists?
-            init (fn []
-                   (future
-                     (try
-                       (with-out-str (secrets/init!))
-                       :ok
-                       (catch Exception error error))))]
+            second-init-ran? (volatile! false)
+            exists? fs/exists?]
         (with-redefs [secrets/secret profile
                       fs/exists? (fn [path & options]
                                    (let [present? (apply exists? path options)]
-                                     ;; Both invocations must see the profile missing.
-                                     (when (and (= profile (str path)) (not present?))
-                                       (.countDown missing-checks)
-                                       (when-not (.await missing-checks 5 TimeUnit/SECONDS)
-                                         (throw (ex-info "Timed out waiting for both initializers" {}))))
+                                     (when (and (= profile (str path))
+                                                (not present?)
+                                                (not @second-init-ran?))
+                                       ;; Run the second initializer between the first check and publish.
+                                       (vreset! second-init-ran? true)
+                                       (secrets/init!))
                                      present?))]
-          (is (= [:ok :ok] (mapv deref [(init) (init)]))))
+          (with-out-str (secrets/init!)))
+        (is @second-init-ran? "The competing initializer must exercise the race")
         (is (= {:git/name "Your Name"
                 :git/email "you@example.com"
                 :git/sign true
