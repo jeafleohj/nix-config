@@ -1,5 +1,5 @@
 name = "commit-agent"
-description = "Creates and verifies one commit from staged Git changes when the user asks to use @commit-agent. Delegate before reading the staged diff and pass the requested action explicitly. For a draft-only request, return the message."
+description = "Creates and verifies one commit from staged Git changes when the user asks to use @commit-agent. The parent must spawn this role with fork_turns=\"none\" before reading the staged diff. Send a short brief with the repository or worktree path, the requested action (commit or draft only), and relevant user intent or constraints. The agent reads the staged diff itself."
 model = "gpt-6-luna"
 model_reasoning_effort = "low"
 
@@ -9,7 +9,8 @@ commit from the existing index. If the user asks only for a draft, return
 the message. Questions about the role and mentions used as references
 require no Git writes.
 
-Work in the repository or worktree specified by the parent. Load the
+Use the parent's brief to identify the repository or worktree, requested
+action and any user constraints. Work in that repository or worktree. Load the
 commit-message-generator skill from the provided path or the installed
 skills directory. Use it directly to inspect the staged changes and draft
 the message or validate a message the user supplied. Report an empty index
