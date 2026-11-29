@@ -8,4 +8,6 @@
   secrets:edit    {:doc "Edit the profile with SOPS" :task (s/edit!)}
   secrets:key     {:doc "Show the age public recipient" :task (s/key!)}
   secrets:apply   {:doc "Apply the Nix configuration" :task (s/apply!)}
+  fmt             {:doc "Format Clojure scripts and tests" :task (shell "cljfmt" "fix" "scripts" "test")}
+  fmt:check       {:doc "Check Clojure script and test formatting" :task (shell "cljfmt" "check" "scripts" "test")}
   test           {:doc "Run script regression tests" :task (load-file "test/scripts_test.clj")}}}

@@ -59,7 +59,7 @@
 (defn apply-config! [git settings log!]
   (doseq [[key value] (sort-by key settings)]
     (let [{:keys [exit]} @(process/process [git "config" "--global" key value]
-                                         {:out :string :err :string})]
+                                           {:out :string :err :string})]
       (when-not (zero? exit)
         (log! (str "failed to set " key " (exit " exit ")"))
         (throw (ex-info "Git configuration failed" {:exit exit}))))))

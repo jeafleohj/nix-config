@@ -71,10 +71,10 @@
             write-profile! spit]
         (with-redefs [secrets/secret profile]
           (with-redefs [clojure.core/spit (fn [path _]
-                                          (write-profile! path "{:git/name")
-                                          (is (not (fs/exists? profile))
-                                              "The final profile must stay hidden during a partial write")
-                                          (throw (ex-info "Template write failed" {})))]
+                                            (write-profile! path "{:git/name")
+                                            (is (not (fs/exists? profile))
+                                                "The final profile must stay hidden during a partial write")
+                                            (throw (ex-info "Template write failed" {})))]
             (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Template write failed"
                                   (with-out-str (secrets/init!)))))
           (is (empty? (fs/list-dir dir))
@@ -148,7 +148,7 @@
   (let [messages (atom [])]
     (with-redefs [process/process (fn [& _] (delay {:exit 7}))]
       (is (thrown? Exception (git/apply-config! "git" {"commit.gpgsign" "true"}
-                                              #(swap! messages conj %))))
+                                                #(swap! messages conj %))))
       (is (str/includes? (first @messages) "commit.gpgsign")))))
 
 (deftest activation-entry-point
@@ -162,8 +162,8 @@
                  "GPG_PROGRAM" "/nix/store/test/bin/gpg"}
             read-setting (fn [key]
                            (str/trim (:out @(process/process
-                                            ["git" "config" "--file" config "--get" key]
-                                            {:out :string :err :string}))))]
+                                             ["git" "config" "--file" config "--get" key]
+                                             {:out :string :err :string}))))]
         (spit profile "{:git/name \"Test\" :git/email \"test@example.com\" :git/sign false}")
         (spit config "[commit]\n gpgsign = false\n[gpg]\n format = ssh\n[custom]\n keep = preserved\n")
         ;; Invoke from outside the repository, as activation can do.
@@ -177,7 +177,7 @@
         (is (= "preserved" (read-setting "custom.keep")))
         (spit profile "{:git/name \"SECRET-PARSER-ERROR\"")
         (let [result @(process/process ["bb" script]
-                                      {:dir (str dir) :extra-env env :out :string :err :string})
+                                       {:dir (str dir) :extra-env env :out :string :err :string})
               log (slurp (str (fs/path dir ".cache/home-manager/git-from-secrets.log")))]
           (is (not (zero? (:exit result))))
           (is (not (str/includes? (str (:err result) log) "SECRET-PARSER-ERROR"))))))))
