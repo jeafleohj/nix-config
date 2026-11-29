@@ -9,7 +9,10 @@ Follow project instructions and preserve unrelated changes.
 Read each phase skill when it becomes relevant. Use the discovered skill
 path or the path in the brief. If neither is available, look under
 ${CODEX_HOME:-$HOME/.codex}/skills/<skill>/SKILL.md.
-Use the red-green-refactor cycle from Learn Go with Tests.
+Use the red-green-refactor cycle from Learn Go with Tests. Use the test
+tools and conventions of the component under test. When an example would
+help, consult ${CODEX_HOME:-$HOME/.codex}/references/tdd/languages.md
+and use the relevant phase section of the matching guide, if available.
 
 1. Read tdd-write-test. Select one example and observe the focused test
    fail for the expected behavioral reason. If the test already passes,
@@ -25,9 +28,10 @@ Use the red-green-refactor cycle from Learn Go with Tests.
 Run the phases in this thread by default. When the user explicitly asks
 for parallel review and delegation is available, delegate only the
 read-only review after observing red. Give the reviewer the relevant
-contract, test snapshot, and skill location. Continue implementation
-while it reviews. If delegation is unavailable, perform the review in
-this thread and disclose that it ran here.
+contract, test snapshot, skill location, and any selected language
+guide. Continue implementation while it reviews. If delegation is
+unavailable, perform the review in this thread and disclose that it
+ran here.
 
 Repeat until the requested behavior is covered. Run the affected tests
 and relevant project checks. Return the changes, commands and observed

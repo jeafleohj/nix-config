@@ -23,6 +23,7 @@ in
 
   xdg.configFile = {
     "codex/prompts".source = source + "/prompts";
+    "codex/references/tdd".source = source + "/references/tdd";
   }
   // skillLinks;
 
