@@ -1,9 +1,25 @@
-# Apply config via flake (nix-darwin on macOS, HM on Linux)
+# Build and show the package diff without activating
 [group('nix')]
-switch:
-    @just -g run_by_os \
-      'target="${target:-darwin}"; sudo -H nix run nix-darwin -- switch --flake ".#${target}"' \
-      'target="${target:-linux}"; nix run home-manager/master -- switch --flake ".#${target}"'
+build: (run_nh 'build')
+
+# Build, show the package diff, and ask before activating
+[group('nix')]
+switch: (run_nh 'switch' '--ask')
+
+[private]
+[positional-arguments]
+run_nh action *flags:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    action="$1"
+    shift
+    platform="$(uname -s)"
+    case "$platform" in
+      Darwin) set -- darwin "$action" . -H "${target:-darwin}" "$@" ;;
+      Linux) set -- home "$action" . -c "${target:-linux}" "$@" ;;
+      *) echo "Unsupported OS: $platform" >&2; exit 1 ;;
+    esac
+    exec nix run --no-update-lock-file --inputs-from . nixpkgs#nh -- "$@" --no-update-lock-file
 
 # List generations (system on macOS, HM on Linux)
 [group('generations')]
@@ -26,17 +42,47 @@ gc:
       'sudo -H nix-collect-garbage -d' \
       'sudo -H nix-collect-garbage -d'
 
-# Expire HM generations (Linux only)
-[group('generations')]
-expire-gens:
-    @just -g run_by_os \
-      'echo "expire-generations is Linux-only. Use just gc on macOS." >&2; exit 0' \
-      'nix run home-manager/master -- expire-generations "-10 days"'
+generation_limit := '10'
 
-# Alias for expire-gens
+# Keep the newest nix-darwin generations
 [group('generations')]
+[macos]
 expire-generations:
-    @just -g expire-gens
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    profile=/nix/var/nix/profiles/system
+    if [[ ! -L "$profile" ]]; then
+      echo "No generation profile found at $profile" >&2
+      exit 1
+    fi
+
+    nh_package="$(nix build --no-link --print-out-paths \
+      --no-update-lock-file --inputs-from . nixpkgs#nh)"
+    exec sudo -H /usr/bin/env PATH=/nix/var/nix/profiles/default/bin:/usr/bin:/bin \
+      "$nh_package/bin/nh" clean profile "$profile" --keep {{ generation_limit }} --no-gc --ask
+
+# Keep the newest Home Manager generations
+[group('generations')]
+[linux]
+expire-generations:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    profile="${XDG_STATE_HOME:-$HOME/.local/state}/nix/profiles/home-manager"
+    if [[ ! -L "$profile" ]]; then
+      profile="${NIX_STATE_DIR:-/nix/var/nix}/profiles/per-user/${USER:-$(id -un)}/home-manager"
+    fi
+    if [[ ! -L "$profile" ]]; then
+      echo "No generation profile found at $profile" >&2
+      exit 1
+    fi
+
+    exec nix run --no-update-lock-file --inputs-from . nixpkgs#nh -- \
+      clean profile "$profile" --keep {{ generation_limit }} --no-gc --ask
+
+[macos, linux]
+alias expire-gens := expire-generations
 
 # Update flake inputs (nixpkgs, home-manager, etc.)
 [group('nix')]

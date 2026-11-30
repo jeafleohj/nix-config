@@ -30,6 +30,8 @@ in
     enableZshIntegration = true;
   };
 
+  programs.nh.enable = true;
+
   # home.activation = lib.mkMerge [
   #   {
   #     importGpgKey = lib.hm.dag.entryAfter [ "sops-nix" "setupLaunchAgents" ] ''

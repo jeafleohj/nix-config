@@ -79,7 +79,7 @@
           pkgs = mkPkgs cfg.system;
           extraSpecialArgs = {
             inherit (cfg) user homeDir;
-            inherit paths versions;
+            inherit inputs paths versions;
           };
           modules = [
             (

@@ -17,7 +17,7 @@ in
 
   services.gpg-agent = {
     enable = true;
-    pinentry.package = if isDarwin then pkgs.pinentry_mac else pkgs.pinentry;
+    pinentry.package = if isDarwin then pkgs.pinentry_mac else pkgs.pinentry-curses;
     extraConfig = ''
       default-cache-ttl 7200   # 2 hours without using the key
       max-cache-ttl 14400      # 4 hours max in total
