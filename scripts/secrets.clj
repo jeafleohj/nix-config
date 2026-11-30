@@ -109,8 +109,7 @@
 
 (defn apply! []
   ;; Keep platform selection and target overrides in the existing Just recipe.
-  (run! "just" "switch")
-  (println "Materialized (if configured): ~/.config/secrets/info.edn"))
+  (run! "just" "--justfile" "artefacts/just/justfile" "switch"))
 
 (defn -main [& [cmd]]
   (case cmd

@@ -4,22 +4,56 @@ build: (run_nh 'build')
 
 # Build, show the package diff, and ask before activating
 [group('nix')]
-switch: (run_nh 'switch' '--ask')
+switch: (run_nh 'switch')
 
 [private]
 [positional-arguments]
-run_nh action *flags:
+run_nh action:
     #!/usr/bin/env bash
     set -euo pipefail
     action="$1"
-    shift
     platform="$(uname -s)"
     case "$platform" in
-      Darwin) set -- darwin "$action" . -H "${target:-darwin}" "$@" ;;
-      Linux) set -- home "$action" . -c "${target:-linux}" "$@" ;;
+      Darwin)
+        nh_platform=darwin
+        configuration=(-H "${target:-darwin}")
+        build_attribute=config.system.build.toplevel
+        ;;
+      Linux)
+        nh_platform=home
+        configuration=(-c "${target:-linux}")
+        build_attribute=config.home.activationPackage
+        ;;
       *) echo "Unsupported OS: $platform" >&2; exit 1 ;;
     esac
-    exec nix run --no-update-lock-file --inputs-from . nixpkgs#nh -- "$@" --no-update-lock-file
+    nh_command=(nix run --no-update-lock-file --inputs-from . nixpkgs#nh -- "$nh_platform")
+    build_args=(build . "${configuration[@]}" --no-update-lock-file)
+    export NH_ASK=false
+
+    if [[ "$action" == build ]]; then
+      exec "${nh_command[@]}" "${build_args[@]}"
+    fi
+    if [[ "$action" != switch || ! -t 0 ]]; then
+      echo "Switch requires an interactive terminal" >&2
+      exit 1
+    fi
+
+    build_dir="$(mktemp -d)"
+    trap 'rm -rf -- "$build_dir"' EXIT
+    result="$build_dir/result"
+    "${nh_command[@]}" "${build_args[@]}" --out-link "$result"
+
+    read -r -p 'Apply the config? [y/N] ' answer || answer=
+    case "$answer" in
+      [yY]|[yY][eE][sS])
+        # nh darwin requires a configuration attribute even for a prebuilt system.
+        reviewed_result="$(readlink "$result")"
+        NH_REVIEWED_RESULT="$reviewed_result" "${nh_command[@]}" switch \
+          --expr "{ $build_attribute = builtins.storePath (builtins.getEnv \"NH_REVIEWED_RESULT\"); }" \
+          --impure --diff never --no-update-lock-file
+        ;;
+      *) echo 'Switch cancelled.' ;;
+    esac
 
 # List generations (system on macOS, HM on Linux)
 [group('generations')]
