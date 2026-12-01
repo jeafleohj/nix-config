@@ -1,30 +1,78 @@
-# Build and show the package diff without activating
+# Choose a host to build, or pass its profile explicitly
 [group('nix')]
-build: (run_nh 'build')
+build profile='': (run_nh 'build' profile)
 
 # Build, show the package diff, and ask before activating
 [group('nix')]
 switch: (run_nh 'switch')
 
-[private]
 [positional-arguments]
-run_nh action:
+[private]
+run_nh action profile='':
     #!/usr/bin/env bash
     set -euo pipefail
     action="$1"
+    profile="${2:-${target:-}}"
     platform="$(uname -s)"
     case "$platform" in
       Darwin)
-        nh_platform=darwin
-        configuration=(-H "${target:-darwin}")
-        build_attribute=config.system.build.toplevel
+        default_profile=darwin
         ;;
       Linux)
-        nh_platform=home
-        configuration=(-c "${target:-linux}")
-        build_attribute=config.home.activationPackage
+        default_profile=arch
+        if [[ "$(id -un)" == jangulo ]]; then
+          default_profile=ubuntu-work
+        fi
         ;;
       *) echo "Unsupported OS: $platform" >&2; exit 1 ;;
+    esac
+
+    if [[ "$action" == build ]]; then
+      if [[ -z "$profile" && -t 0 ]]; then
+        catalog="$(nix eval --raw --no-update-lock-file .#homeConfigurations --apply '
+          profiles: builtins.concatStringsSep "\n" (builtins.attrValues (builtins.mapAttrs
+            (name: config: name + "  " + config.pkgs.stdenv.hostPlatform.system) profiles))
+        ')"
+        choices=()
+        while IFS= read -r entry; do
+          choices+=("$entry")
+        done <<< "$catalog"
+
+        PS3='Choose a host to build (Ctrl-D to cancel): '
+        select entry in "${choices[@]}"; do
+          if [[ -n "$entry" ]]; then
+            read -r profile build_system <<< "$entry"
+            break
+          fi
+          echo 'Choose a number from the list.' >&2
+        done || exit 0
+      else
+        profile="${profile:-$default_profile}"
+        build_system="$(nix eval --raw --no-update-lock-file \
+          ".#homeConfigurations.$profile.pkgs.stdenv.hostPlatform.system")"
+      fi
+
+      local_system="$(nix config show system)"
+      if [[ "$build_system" != "$local_system" ]]; then
+        printf 'Target %s uses %s. Uncached outputs require a compatible Nix builder (local system: %s).\n' \
+          "$profile" "$build_system" "$local_system" >&2
+      fi
+      platform="${build_system##*-}"
+    fi
+
+    profile="${profile:-$default_profile}"
+    case "$platform" in
+      Darwin|darwin)
+        nh_platform=darwin
+        configuration=(-H "$profile")
+        build_attribute=config.system.build.toplevel
+        ;;
+      Linux|linux)
+        nh_platform=home
+        configuration=(-c "$profile")
+        build_attribute=config.home.activationPackage
+        ;;
+      *) echo "Unsupported build platform: $platform" >&2; exit 1 ;;
     esac
     nh_command=(nix run --no-update-lock-file --inputs-from . nixpkgs#nh -- "$nh_platform")
     build_args=(build . "${configuration[@]}" --no-update-lock-file)
@@ -115,7 +163,8 @@ expire-generations:
     exec nix run --no-update-lock-file --inputs-from . nixpkgs#nh -- \
       clean profile "$profile" --keep {{ generation_limit }} --no-gc --ask
 
-[macos, linux]
+[linux]
+[macos]
 alias expire-gens := expire-generations
 
 # Update flake inputs (nixpkgs, home-manager, etc.)

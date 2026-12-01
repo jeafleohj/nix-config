@@ -14,6 +14,7 @@
   home.activation.gitConfigFromSecrets = lib.hm.dag.entryAfter [ "sops-nix" "setupLaunchAgents" ] ''
     set -eu
     export GIT_PROGRAM=${lib.getExe pkgs.git}
+    export GPG_PROGRAM=${lib.getExe pkgs.gnupg}
     export PROFILE=${config.sops.secrets."profile.edn".path}
     ${pkgs.babashka}/bin/bb ${paths.scripts}/git_config_from_secrets.clj
   '';

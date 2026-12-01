@@ -2,7 +2,7 @@
   config,
   pkgs,
   lib,
-  homeDir,
+  usePersonalSecrets,
   ...
 }:
 
@@ -25,9 +25,11 @@ in
     '';
   };
 
-  home.activation.importGpgKey = lib.hm.dag.entryAfter [ "sops-nix" "setupLaunchAgents" ] ''
-    export SOPS_AGE_KEY_FILE=${config.sops.age.keyFile}
-    ${pkgs.sops}/bin/sops -d ${gpgPrivateKey} \
-      | ${pkgs.gnupg}/bin/gpg --batch --import > /dev/null 2>&1
-  '';
+  home.activation = lib.mkIf usePersonalSecrets {
+    importGpgKey = lib.hm.dag.entryAfter [ "sops-nix" "setupLaunchAgents" ] ''
+      export SOPS_AGE_KEY_FILE=${config.sops.age.keyFile}
+      ${pkgs.sops}/bin/sops -d ${gpgPrivateKey} \
+        | ${pkgs.gnupg}/bin/gpg --batch --import > /dev/null 2>&1
+    '';
+  };
 }

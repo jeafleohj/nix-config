@@ -37,9 +37,10 @@
       ...
     }@inputs:
     let
+      inherit (inputs.nixpkgs) lib;
+
       overlays = import ./overlays {
-        inherit inputs;
-        lib = inputs.nixpkgs.lib;
+        inherit inputs lib;
       };
 
       mkPkgs =
@@ -65,20 +66,28 @@
           system = "aarch64-darwin";
           user = "jhony";
           homeDir = "/Users/jhony";
+          usePersonalSecrets = true;
         };
-        linux = {
+        ubuntu-work = {
           system = "x86_64-linux";
-          user = "jhony";
-          homeDir = "/home/jhony";
+          user = "jangulo";
+          homeDir = "/home/jangulo";
+          usePersonalSecrets = false;
+        };
+        arch = {
+          system = "x86_64-linux";
+          user = "leohj";
+          homeDir = "/home/leohj";
+          usePersonalSecrets = true;
         };
       };
 
       mkHome =
-        name: cfg:
+        _: cfg:
         inputs.home-manager.lib.homeManagerConfiguration {
           pkgs = mkPkgs cfg.system;
           extraSpecialArgs = {
-            inherit (cfg) user homeDir;
+            inherit (cfg) user homeDir usePersonalSecrets;
             inherit inputs paths versions;
           };
           modules = [
@@ -95,31 +104,26 @@
         };
     in
     {
-      homeConfigurations = inputs.nixpkgs.lib.mapAttrs mkHome hosts;
+      homeConfigurations = lib.mapAttrs mkHome hosts;
 
-      darwinConfigurations = {
-        darwin = inputs.darwin.lib.darwinSystem {
-          system = hosts.darwin.system;
-          specialArgs = {
-            inherit paths;
-            inherit versions;
-            user = hosts.darwin.user;
-            homeDir = hosts.darwin.homeDir;
-            userIsAdmin = true;
-            inherit inputs;
-          };
-          modules = [
-            {
-              nixpkgs = {
-                inherit overlays;
-                config.allowUnfree = true;
-              };
-            }
-            inputs.home-manager.darwinModules.home-manager
-            inputs.nix-homebrew.darwinModules.nix-homebrew
-            ./modules/darwin
-          ];
+      darwinConfigurations.darwin = inputs.darwin.lib.darwinSystem {
+        inherit (hosts.darwin) system;
+        specialArgs = {
+          inherit inputs paths versions;
+          inherit (hosts.darwin) user homeDir usePersonalSecrets;
+          userIsAdmin = true;
         };
+        modules = [
+          {
+            nixpkgs = {
+              inherit overlays;
+              config.allowUnfree = true;
+            };
+          }
+          inputs.home-manager.darwinModules.home-manager
+          inputs.nix-homebrew.darwinModules.nix-homebrew
+          ./modules/darwin
+        ];
       };
     };
 }

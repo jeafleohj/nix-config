@@ -2,8 +2,9 @@
   user,
   homeDir,
   paths,
+  usePersonalSecrets,
   versions,
-  inputs ? { },
+  inputs,
   ...
 }:
 {
@@ -15,37 +16,17 @@
         user
         homeDir
         paths
+        usePersonalSecrets
         inputs
         ;
     };
-    users.${user} =
-      {
-        config,
-        pkgs,
-        lib,
-        ...
-      }:
-      {
-        imports = [
-          (import ../shared/home-manager.nix {
-            inherit
-              config
-              pkgs
-              lib
-              user
-              homeDir
-              paths
-              ;
-          })
-        ];
-        home = {
-          username = user;
-          homeDirectory = homeDir;
-          stateVersion = versions.homeState;
-        };
-
-        launchd.agents = {
-        };
+    users.${user} = {
+      imports = [ ../shared/home-manager.nix ];
+      home = {
+        username = user;
+        homeDirectory = homeDir;
+        stateVersion = versions.homeState;
       };
+    };
   };
 }
