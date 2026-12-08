@@ -142,7 +142,7 @@ expire-generations:
     nh_package="$(nix build --no-link --print-out-paths \
       --no-update-lock-file --inputs-from . nixpkgs#nh)"
     exec sudo -H /usr/bin/env PATH=/nix/var/nix/profiles/default/bin:/usr/bin:/bin \
-      "$nh_package/bin/nh" clean profile "$profile" --keep {{ generation_limit }} --no-gc --ask
+      "$nh_package/bin/nh" clean profile "$profile" --keep {{ generation_limit }} --ask
 
 # Keep the newest Home Manager generations
 [group('generations')]
@@ -161,7 +161,7 @@ expire-generations:
     fi
 
     exec nix run --no-update-lock-file --inputs-from . nixpkgs#nh -- \
-      clean profile "$profile" --keep {{ generation_limit }} --no-gc --ask
+      clean profile "$profile" --keep {{ generation_limit }} --ask
 
 [linux]
 [macos]
