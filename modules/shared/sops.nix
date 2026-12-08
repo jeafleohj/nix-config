@@ -29,6 +29,8 @@ in
   };
 
   sops.secrets."profile.edn" = {
+    # Let activation distinguish a newly decrypted profile from the previous one.
+    name = "profile-${builtins.hashFile "sha256" profileSecret}.edn";
     sopsFile = profileSecret;
     format = "binary";
     mode = "0600";
