@@ -12,7 +12,9 @@ Personal Nix configuration for macOS, Ubuntu, and Arch Linux.
 
 ## First switch
 
-Install [Nix](https://nix.dev/install-nix.html) and enable `nix-command` and `flakes`. Run this from `~/nix-config`.
+Install [Nix](https://nix.dev/install-nix.html) and enable `nix-command` and `flakes` in `~/.config/nix/nix.conf`.
+Use the account and home directory configured for your profile in [`flake.nix`](flake.nix).
+Run this from `~/nix-config` in an interactive terminal. On macOS, activation requires administrator access.
 
 ```sh
 nix run --inputs-from . nixpkgs#just -- -f artefacts/just/justfile switch
