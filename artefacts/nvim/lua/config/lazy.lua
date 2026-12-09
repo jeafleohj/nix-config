@@ -24,6 +24,16 @@ if not ok then
   return false
 end
 
+-- Home Manager deploys the config from the read-only Nix store.
+local lockfile = vim.fn.stdpath("state") .. "/lazy-lock.json"
+local checkout_dir = vim.fn.expand("~/nix-config/artefacts/nvim")
+local checkout_lockfile = checkout_dir .. "/lazy-lock.json"
+if vim.fn.filewritable(checkout_lockfile) == 1
+  or (not vim.loop.fs_stat(checkout_lockfile) and vim.fn.filewritable(checkout_dir) == 2)
+then
+  lockfile = checkout_lockfile
+end
+
 lazy.setup({
   spec = {
     { import = "plugins" },
@@ -33,8 +43,7 @@ lazy.setup({
     version = false,
   },
   checker = { enabled = false },
-  -- Write lockfile to a writable location (config is read-only under Home Manager)
-  lockfile = vim.fn.stdpath("state") .. "/lazy-lock.json",
+  lockfile = lockfile,
   performance = {
     rtp = {
       disabled_plugins = { "gzip", "tarPlugin", "tohtml", "zipPlugin" },
