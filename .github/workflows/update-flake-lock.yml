@@ -1,0 +1,48 @@
+name: Update flake lockfile
+
+on:
+  schedule:
+    - cron: '0 7 * * *'
+      timezone: America/Lima
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-flake-lock
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+
+      - name: Update flake inputs
+        run: nix flake update
+
+      - name: Create a token for the lockfile bot
+        id: bot-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.LOCKFILE_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.LOCKFILE_BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Create or update the lockfile pull request
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        with:
+          token: ${{ steps.bot-token.outputs.token }}
+          branch: bot/update-flake-lock
+          add-paths: flake.lock
+          commit-message: 'chore(flake): update locked dependencies'
+          sign-commits: true
+          title: Update Nix flake inputs
+          body: Review the lockfile diff and merge once the Nix build checks pass.

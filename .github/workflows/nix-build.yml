@@ -1,0 +1,42 @@
+name: Nix builds
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build ${{ matrix.profile }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - profile: darwin
+            runner: macos-15
+          - profile: ubuntu-work
+            runner: ubuntu-24.04
+          - profile: arch
+            runner: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+
+      - name: Build the profile
+        env:
+          NIX_PROFILE: ${{ matrix.profile }}
+        run: |
+          # The Justfile runs recipes from ~/nix-config.
+          ln -s "$GITHUB_WORKSPACE" "$HOME/nix-config"
+          nix run --inputs-from . nixpkgs#just -- -f artefacts/just/justfile build "$NIX_PROFILE"
