@@ -16,5 +16,6 @@ _: [
   "roblox"
   "robloxstudio"
   "spotify"
+  "steam"
   "whatsapp"
 ]
