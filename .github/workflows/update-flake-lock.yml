@@ -44,5 +44,5 @@ jobs:
           add-paths: flake.lock
           commit-message: 'chore(flake): update locked dependencies'
           sign-commits: true
-          title: Update Nix flake inputs
+          title: 'chore(flake): update locked dependencies'
           body: Review the lockfile diff and merge once the Nix build checks pass.
