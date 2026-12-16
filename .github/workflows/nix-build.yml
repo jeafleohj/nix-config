@@ -40,3 +40,38 @@ jobs:
           # The Justfile runs recipes from ~/nix-config.
           ln -s "$GITHUB_WORKSPACE" "$HOME/nix-config"
           nix run --inputs-from . nixpkgs#just -- -f artefacts/just/justfile build "$NIX_PROFILE"
+
+  notify:
+    name: Report Nix builds
+    needs: build
+    # Fork PRs have a read-only token. Skip superseded runs too.
+    if: >-
+      !cancelled() && github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      pull-requests: write
+    steps:
+      - name: Comment on the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RESULT: ${{ needs.build.result }}
+        run: |
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          rows=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" |
+            jq -er '
+              .jobs[] | select(.name | startswith("Build ")) |
+              ([.steps[] | select(.conclusion == "failure") | .name] | join(", ")) as $failed |
+              "| [\(.name | ltrimstr("Build "))](\(.html_url)) | \(.conclusion) | \($failed) |"
+            ')
+
+          gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file - <<EOF
+          @$GITHUB_REPOSITORY_OWNER — [Nix builds]($run_url) **$RESULT** for ${HEAD_SHA:0:7}
+
+          | Profile logs | Result | Failed steps |
+          | --- | --- | --- |
+          $rows
+          EOF
