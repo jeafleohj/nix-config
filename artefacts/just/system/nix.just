@@ -141,7 +141,8 @@ expire-generations:
 
     nh_package="$(nix build --no-link --print-out-paths \
       --no-update-lock-file --inputs-from . nixpkgs#nh)"
-    exec sudo -H /usr/bin/env PATH=/nix/var/nix/profiles/default/bin:/usr/bin:/bin \
+    # Nix uses /usr/sbin/lsof to find open store paths during garbage collection.
+    exec sudo -H /usr/bin/env PATH=/nix/var/nix/profiles/default/bin:/usr/bin:/bin:/usr/sbin \
       "$nh_package/bin/nh" clean profile "$profile" --keep {{ generation_limit }} --ask
 
 # Keep the newest Home Manager generations
