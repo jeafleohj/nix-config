@@ -1,10 +1,14 @@
-# Choose a host to build, or pass its profile explicitly
+# List profiles and mark the active Home Manager identity
+[group('nix')]
+hosts: (run_nh 'hosts')
+
+# Build an explicit profile, the active profile, or choose interactively
 [group('nix')]
 build profile='': (run_nh 'build' profile)
 
 # Build, show the package diff, and ask before activating
 [group('nix')]
-switch: (run_nh 'switch')
+switch profile='': (run_nh 'switch' profile)
 
 [positional-arguments]
 [private]
@@ -13,54 +17,82 @@ run_nh action profile='':
     set -euo pipefail
     action="$1"
     profile="${2:-${target:-}}"
-    platform="$(uname -s)"
-    case "$platform" in
-      Darwin)
-        default_profile=oneiros
-        ;;
-      Linux)
-        default_profile=hypnos
-        if [[ "$(id -un)" == jangulo ]]; then
-          default_profile=eris
+    host_file="${XDG_CONFIG_HOME:-$HOME/.config}/nix-config/host"
+    active=""
+    if [[ -s "$host_file" ]]; then
+      active="$(<"$host_file")"
+    fi
+    profile="${profile:-$active}"
+
+    catalog="$(nix eval --raw --no-update-lock-file .#homeConfigurations --apply '
+      profiles: builtins.concatStringsSep "\n" (builtins.attrValues (builtins.mapAttrs
+        (name: host: name + "\t" + host.pkgs.stdenv.hostPlatform.system + "\t" + host.config.home.username)
+        profiles))
+    ')"
+    [[ -n "$catalog" ]] || { echo "No profiles discovered" >&2; exit 1; }
+    choices=()
+    while IFS=$'\t' read -r name system user; do
+      choices+=("$name  $system  $user")
+      if [[ "$action" == hosts ]]; then
+        marker=""
+        if [[ "$name" == "$active" ]]; then marker=" (active)"; fi
+        printf '%-18s %-18s %s%s\n' "$name" "$system" "$user" "$marker"
+      fi
+    done <<< "$catalog"
+    if [[ "$action" == hosts ]]; then exit 0; fi
+
+    if [[ -z "$profile" ]]; then
+      if [[ ! -t 0 ]]; then
+        echo "No active profile. Pass a profile explicitly or set target." >&2
+        exit 1
+      fi
+      PS3='Choose a profile (Ctrl-D to cancel): '
+      select entry in "${choices[@]}"; do
+        if [[ -n "$entry" ]]; then
+          profile="${entry%% *}"
+          break
         fi
-        ;;
-      *) echo "Unsupported OS: $platform" >&2; exit 1 ;;
-    esac
-
-    if [[ "$action" == build ]]; then
-      if [[ -z "$profile" && -t 0 ]]; then
-        catalog="$(nix eval --raw --no-update-lock-file .#homeConfigurations --apply '
-          profiles: builtins.concatStringsSep "\n" (builtins.attrValues (builtins.mapAttrs
-            (name: config: name + "  " + config.pkgs.stdenv.hostPlatform.system) profiles))
-        ')"
-        choices=()
-        while IFS= read -r entry; do
-          choices+=("$entry")
-        done <<< "$catalog"
-
-        PS3='Choose a host to build (Ctrl-D to cancel): '
-        select entry in "${choices[@]}"; do
-          if [[ -n "$entry" ]]; then
-            read -r profile build_system <<< "$entry"
-            break
-          fi
-          echo 'Choose a number from the list.' >&2
-        done || exit 0
-      else
-        profile="${profile:-$default_profile}"
-        build_system="$(nix eval --raw --no-update-lock-file \
-          ".#homeConfigurations.$profile.pkgs.stdenv.hostPlatform.system")"
-      fi
-
-      local_system="$(nix config show system)"
-      if [[ "$build_system" != "$local_system" ]]; then
-        printf 'Target %s uses %s. Uncached outputs require a compatible Nix builder (local system: %s).\n' \
-          "$profile" "$build_system" "$local_system" >&2
-      fi
-      platform="${build_system##*-}"
+        echo 'Choose a number from the list.' >&2
+      done
+      [[ -n "$profile" ]] || exit 0
     fi
 
-    profile="${profile:-$default_profile}"
+    build_system=""
+    while IFS=$'\t' read -r name system user; do
+      if [[ "$name" == "$profile" ]]; then
+        build_system="$system"
+        build_user="$user"
+        break
+      fi
+    done <<< "$catalog"
+    if [[ -z "$build_system" ]]; then
+      echo "Unknown profile '$profile'. Run the hosts recipe to list profiles." >&2
+      exit 1
+    fi
+    local_system="$(nix config show system)"
+    if [[ "$action" != build ]]; then
+      if [[ "$build_system" != "$local_system" || "$build_user" != "$(id -un)" ]]; then
+        echo "Profile $profile requires $build_user on $build_system." >&2
+        exit 1
+      fi
+      [[ -t 0 ]] || { echo "Switch requires an interactive terminal" >&2; exit 1; }
+    elif [[ "$build_system" != "$local_system" ]]; then
+      printf 'Target %s uses %s. Uncached outputs require a compatible Nix builder (local system: %s).\n' \
+        "$profile" "$build_system" "$local_system" >&2
+    fi
+
+    platform="${build_system##*-}"
+    if [[ "$action" == bootstrap ]]; then
+      [[ "$platform" == darwin ]] || exit 1
+      read -r -p "Bootstrap $profile? [y/N] " answer || answer=
+      case "$answer" in
+        [yY]|[yY][eE][sS])
+          exec sudo -H nix --extra-experimental-features nix-command --extra-experimental-features flakes \
+            run nix-darwin -- switch --flake ".#$profile"
+          ;;
+        *) exit 0 ;;
+      esac
+    fi
     case "$platform" in
       Darwin|darwin)
         nh_platform=darwin
@@ -81,11 +113,6 @@ run_nh action profile='':
     if [[ "$action" == build ]]; then
       exec "${nh_command[@]}" "${build_args[@]}"
     fi
-    if [[ "$action" != switch || ! -t 0 ]]; then
-      echo "Switch requires an interactive terminal" >&2
-      exit 1
-    fi
-
     build_dir="$(mktemp -d)"
     trap 'rm -rf -- "$build_dir"' EXIT
     result="$build_dir/result"
@@ -192,8 +219,4 @@ hm *ARGS:
 # Bootstrap nix-darwin on macOS
 [macos]
 [private]
-darwin-bootstrap:
-    sudo -H nix \
-        --extra-experimental-features nix-command \
-        --extra-experimental-features flakes \
-        run nix-darwin -- switch --flake .#oneiros
+darwin-bootstrap profile='': (run_nh 'bootstrap' profile)

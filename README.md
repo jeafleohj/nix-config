@@ -21,8 +21,8 @@ The directory name selects the Home Manager profile. Systems ending in `-darwin`
 configuration. Set `userIsAdmin = true;` explicitly for an administrator on macOS.
 
 Use `homeModules = [ ./packages.nix ];` for optional Home Manager modules and `darwinModules` for
-macOS system modules. Run `just -g build <name>` to select the new profile. The CI matrix and automatic
-switch defaults are maintained separately in `.github/workflows/nix-build.yml` and `artefacts/just/system/nix.just`.
+macOS system modules. Run `just -g build <name>` to select the new profile. CI discovers profiles automatically.
+For a new architecture, add its runner mapping to `.github/workflows/nix-build.yml`.
 
 ## First switch
 
@@ -34,7 +34,14 @@ Run this from `~/nix-config` in an interactive terminal. On macOS, activation re
 nix run --inputs-from . nixpkgs#just -- -f artefacts/just/justfile switch
 ```
 
-After activation, open a new terminal.
+On first use, select a profile interactively or pass its name after `switch`. Activation writes the
+logical profile name to `$XDG_CONFIG_HOME/nix-config/host` (normally `~/.config/nix-config/host`).
+After activation, open a new terminal and run `just -g hosts` to see the active profile.
+
+Both build and switch prefer an explicit argument, then the `target` environment variable, then
+the active profile. Without any of these, an interactive terminal prompts for a selection.
+Switch checks the system and username and asks before applying the build.
+
 Use `just -g build` to preview package changes and `just -g switch` to apply them.
 
 ## Maintenance
