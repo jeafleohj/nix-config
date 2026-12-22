@@ -69,8 +69,9 @@
         inherit inputs paths versions;
       };
 
-      homeModules = cfg: [
+      homeModules = name: cfg: [
         {
+          xdg.configFile."nix-config/host".text = name;
           home.username = cfg.user;
           home.homeDirectory = cfg.homeDir;
           home.stateVersion = versions.homeState;
@@ -79,20 +80,20 @@
       ] ++ (cfg.homeModules or [ ]);
 
       mkHome =
-        _: cfg:
+        name: cfg:
         inputs.home-manager.lib.homeManagerConfiguration {
           pkgs = mkPkgs cfg.system;
           extraSpecialArgs = hostArgs cfg;
-          modules = homeModules cfg;
+          modules = homeModules name cfg;
         };
 
       mkDarwin =
-        _: cfg:
+        name: cfg:
         inputs.darwin.lib.darwinSystem {
           inherit (cfg) system;
           specialArgs = hostArgs cfg // {
             userIsAdmin = cfg.userIsAdmin or false;
-            homeManagerModules = homeModules cfg;
+            homeManagerModules = homeModules name cfg;
           };
           modules = [
             {
