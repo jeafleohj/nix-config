@@ -12,19 +12,41 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  discover:
+    name: Discover hosts
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.hosts.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+
+      - name: Generate build matrix
+        id: hosts
+        shell: bash
+        run: |
+          matrix=$(nix eval --no-update-lock-file --json .#homeConfigurations --apply '
+            builtins.mapAttrs (_: host: host.pkgs.stdenv.hostPlatform.system)
+          ' | jq -ce '
+            def runner:
+              {"aarch64-darwin": "macos-15", "x86_64-linux": "ubuntu-24.04"}[.]
+              // error("Unsupported host system: " + .);
+            if length == 0 then error("No hosts discovered")
+            else {include: [to_entries[] | {profile: .key, runner: (.value | runner)}]}
+            end
+          ')
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build ${{ matrix.profile }}
+    needs: discover
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - profile: oneiros
-            runner: macos-15
-          - profile: eris
-            runner: ubuntu-24.04
-          - profile: hypnos
-            runner: ubuntu-24.04
+      matrix: ${{ fromJSON(needs.discover.outputs.matrix) }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
