@@ -16,12 +16,12 @@ run_nh action profile='':
     platform="$(uname -s)"
     case "$platform" in
       Darwin)
-        default_profile=darwin
+        default_profile=oneiros
         ;;
       Linux)
-        default_profile=arch
+        default_profile=hypnos
         if [[ "$(id -un)" == jangulo ]]; then
-          default_profile=ubuntu-work
+          default_profile=eris
         fi
         ;;
       *) echo "Unsupported OS: $platform" >&2; exit 1 ;;
@@ -196,4 +196,4 @@ darwin-bootstrap:
     sudo -H nix \
         --extra-experimental-features nix-command \
         --extra-experimental-features flakes \
-        run nix-darwin -- switch --flake .#darwin
+        run nix-darwin -- switch --flake .#oneiros

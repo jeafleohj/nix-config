@@ -6,9 +6,12 @@ Personal Nix configuration for macOS, Ubuntu, and Arch Linux.
 
 | Profile | Platform | Configuration |
 | --- | --- | --- |
-| `darwin` | macOS on Apple Silicon | nix-darwin, Home Manager, and Homebrew |
-| `ubuntu-work` | Ubuntu on x86-64 | Home Manager |
-| `arch` | Arch Linux on x86-64 | Home Manager |
+| `oneiros` | macOS on Apple Silicon | nix-darwin, Home Manager, and Homebrew |
+| `eris` | Ubuntu on x86-64 | Home Manager |
+| `hypnos` | Arch Linux on x86-64 | Home Manager |
+
+Profile names are independent of system hostnames. To build a specific profile, run `just -g build oneiros`,
+`just -g build eris`, or `just -g build hypnos`.
 
 ## First switch
 

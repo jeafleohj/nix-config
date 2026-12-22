@@ -19,11 +19,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - profile: darwin
+          - profile: oneiros
             runner: macos-15
-          - profile: ubuntu-work
+          - profile: eris
             runner: ubuntu-24.04
-          - profile: arch
+          - profile: hypnos
             runner: ubuntu-24.04
 
     steps:

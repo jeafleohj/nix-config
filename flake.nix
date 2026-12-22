@@ -62,19 +62,19 @@
       };
 
       hosts = {
-        darwin = {
+        oneiros = {
           system = "aarch64-darwin";
           user = "jhony";
           homeDir = "/Users/jhony";
           usePersonalSecrets = true;
         };
-        ubuntu-work = {
+        eris = {
           system = "x86_64-linux";
           user = "jangulo";
           homeDir = "/home/jangulo";
           usePersonalSecrets = false;
         };
-        arch = {
+        hypnos = {
           system = "x86_64-linux";
           user = "leohj";
           homeDir = "/home/leohj";
@@ -106,11 +106,11 @@
     {
       homeConfigurations = lib.mapAttrs mkHome hosts;
 
-      darwinConfigurations.darwin = inputs.darwin.lib.darwinSystem {
-        inherit (hosts.darwin) system;
+      darwinConfigurations.oneiros = inputs.darwin.lib.darwinSystem {
+        inherit (hosts.oneiros) system;
         specialArgs = {
           inherit inputs paths versions;
-          inherit (hosts.darwin) user homeDir usePersonalSecrets;
+          inherit (hosts.oneiros) user homeDir usePersonalSecrets;
           userIsAdmin = true;
         };
         modules = [
