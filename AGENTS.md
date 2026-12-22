@@ -2,7 +2,7 @@
 
 ## Repository layout
 
-- `flake.nix` defines `oneiros`, `eris`, and `hypnos`. Use the checkout as the source of truth.
+- `hosts/` defines `oneiros`, `eris`, and `hypnos`. Use the checkout as the source of truth.
 - `modules/shared/` contains shared Home Manager settings and packages.
   `modules/darwin/` contains macOS-specific settings.
 - `artefacts/just/` contains the Just recipes.

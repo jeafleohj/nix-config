@@ -13,10 +13,21 @@ Personal Nix configuration for macOS, Ubuntu, and Arch Linux.
 Profile names are independent of system hostnames. To build a specific profile, run `just -g build oneiros`,
 `just -g build eris`, or `just -g build hypnos`.
 
+## Add a profile
+
+Copy a directory under [hosts](hosts) to `hosts/<name>/` and edit its `default.nix`.
+Set `system`, `user`, `homeDir`, and `usePersonalSecrets`. Add new files to Git so the flake can see them.
+The directory name selects the Home Manager profile. Systems ending in `-darwin` also get a nix-darwin
+configuration. Set `userIsAdmin = true;` explicitly for an administrator on macOS.
+
+Use `homeModules = [ ./packages.nix ];` for optional Home Manager modules and `darwinModules` for
+macOS system modules. Run `just -g build <name>` to select the new profile. The CI matrix and automatic
+switch defaults are maintained separately in `.github/workflows/nix-build.yml` and `artefacts/just/system/nix.just`.
+
 ## First switch
 
 Install [Nix](https://nix.dev/install-nix.html) and enable `nix-command` and `flakes` in `~/.config/nix/nix.conf`.
-Use the account and home directory configured for your profile in [`flake.nix`](flake.nix).
+Use the account and home directory configured for your profile in [`hosts/`](hosts).
 Run this from `~/nix-config` in an interactive terminal. On macOS, activation requires administrator access.
 
 ```sh

@@ -1,4 +1,5 @@
 {
+  homeManagerModules,
   user,
   homeDir,
   paths,
@@ -18,15 +19,9 @@
         paths
         usePersonalSecrets
         inputs
+        versions
         ;
     };
-    users.${user} = {
-      imports = [ ../shared/home-manager.nix ];
-      home = {
-        username = user;
-        homeDirectory = homeDir;
-        stateVersion = versions.homeState;
-      };
-    };
+    users.${user}.imports = homeManagerModules;
   };
 }
