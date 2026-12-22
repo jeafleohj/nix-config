@@ -1,13 +1,13 @@
 # nix-config
 
-Personal Nix configuration for macOS, Ubuntu, and Arch Linux.
+Personal Nix configuration for macOS and Linux.
 
 ## Profiles
 
 | Profile | Platform | Configuration |
 | --- | --- | --- |
 | `oneiros` | macOS on Apple Silicon | nix-darwin, Home Manager, and Homebrew |
-| `eris` | Ubuntu on x86-64 | Home Manager |
+| `eris` | Linux on x86-64 | Home Manager |
 | `hypnos` | Arch Linux on x86-64 | Home Manager |
 
 Profile names are independent of system hostnames. To build a specific profile, run `just -g build oneiros`,
