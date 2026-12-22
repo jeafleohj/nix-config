@@ -14,7 +14,7 @@ concurrency:
 jobs:
   discover:
     name: Discover hosts
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.hosts.outputs.matrix }}
     steps:
@@ -22,7 +22,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
 
       - name: Generate build matrix
         id: hosts
@@ -32,7 +32,7 @@ jobs:
             builtins.mapAttrs (_: host: host.pkgs.stdenv.hostPlatform.system)
           ' | jq -ce '
             def runner:
-              {"aarch64-darwin": "macos-15", "x86_64-linux": "ubuntu-24.04"}[.]
+              {"aarch64-darwin": "macos-15", "x86_64-linux": "ubuntu-latest"}[.]
               // error("Unsupported host system: " + .);
             if length == 0 then error("No hosts discovered")
             else {include: [to_entries[] | {profile: .key, runner: (.value | runner)}]}
@@ -53,7 +53,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
 
       - name: Build the profile
         env:
