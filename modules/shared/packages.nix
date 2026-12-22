@@ -16,6 +16,7 @@
     cljfmt
     leetcode-cli
     nixpkgs-review
+    osv-scanner
     go
     gh
     black
