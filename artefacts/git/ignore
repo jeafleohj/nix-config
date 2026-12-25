@@ -1,0 +1,12 @@
+# macOS
+.DS_Store
+._*
+
+# Emacs backups, auto-saves and lock files
+*~
+\#*#
+.\#*
+
+# Vim and Neovim
+.*.sw[pon]
+nvim.log

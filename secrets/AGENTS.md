@@ -10,5 +10,5 @@
 
 - To change recipients, edit `secrets/.sops.yaml` and run `just -g secrets-update-keys` with a key that can already
   decrypt the files.
-- Before activating `darwin` or `arch` on a new machine, restore an authorized age key to `~/.config/sops/age/keys.txt`.
+- Before activating `oneiros` or `hypnos` on a new machine, restore an authorized age key to `~/.config/sops/age/keys.txt`.
 - If Git settings fail to apply during activation, check `~/.cache/home-manager/git-from-secrets.log`.

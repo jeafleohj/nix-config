@@ -61,69 +61,55 @@
         homeState = "26.05";
       };
 
-      hosts = {
-        darwin = {
-          system = "aarch64-darwin";
-          user = "jhony";
-          homeDir = "/Users/jhony";
-          usePersonalSecrets = true;
-        };
-        ubuntu-work = {
-          system = "x86_64-linux";
-          user = "jangulo";
-          homeDir = "/home/jangulo";
-          usePersonalSecrets = false;
-        };
-        arch = {
-          system = "x86_64-linux";
-          user = "leohj";
-          homeDir = "/home/leohj";
-          usePersonalSecrets = true;
-        };
+      hosts = import ./hosts { inherit lib; };
+      darwinHosts = lib.filterAttrs (_: cfg: lib.hasSuffix "-darwin" cfg.system) hosts;
+
+      hostArgs = cfg: {
+        inherit (cfg) user homeDir usePersonalSecrets;
+        inherit inputs paths versions;
       };
 
+      homeModules = name: cfg: [
+        {
+          xdg.configFile."nix-config/host".text = name;
+          home.username = cfg.user;
+          home.homeDirectory = cfg.homeDir;
+          home.stateVersion = versions.homeState;
+        }
+        ./modules/shared/home-manager.nix
+      ] ++ (cfg.homeModules or [ ]);
+
       mkHome =
-        _: cfg:
+        name: cfg:
         inputs.home-manager.lib.homeManagerConfiguration {
           pkgs = mkPkgs cfg.system;
-          extraSpecialArgs = {
-            inherit (cfg) user homeDir usePersonalSecrets;
-            inherit inputs paths versions;
+          extraSpecialArgs = hostArgs cfg;
+          modules = homeModules name cfg;
+        };
+
+      mkDarwin =
+        name: cfg:
+        inputs.darwin.lib.darwinSystem {
+          inherit (cfg) system;
+          specialArgs = hostArgs cfg // {
+            userIsAdmin = cfg.userIsAdmin or false;
+            homeManagerModules = homeModules name cfg;
           };
           modules = [
-            (
-              { ... }:
-              {
-                home.username = cfg.user;
-                home.homeDirectory = cfg.homeDir;
-                home.stateVersion = versions.homeState;
-              }
-            )
-            ./modules/shared/home-manager.nix
-          ];
+            {
+              nixpkgs = {
+                inherit overlays;
+                config.allowUnfree = true;
+              };
+            }
+            inputs.home-manager.darwinModules.home-manager
+            inputs.nix-homebrew.darwinModules.nix-homebrew
+            ./modules/darwin
+          ] ++ (cfg.darwinModules or [ ]);
         };
     in
     {
       homeConfigurations = lib.mapAttrs mkHome hosts;
-
-      darwinConfigurations.darwin = inputs.darwin.lib.darwinSystem {
-        inherit (hosts.darwin) system;
-        specialArgs = {
-          inherit inputs paths versions;
-          inherit (hosts.darwin) user homeDir usePersonalSecrets;
-          userIsAdmin = true;
-        };
-        modules = [
-          {
-            nixpkgs = {
-              inherit overlays;
-              config.allowUnfree = true;
-            };
-          }
-          inputs.home-manager.darwinModules.home-manager
-          inputs.nix-homebrew.darwinModules.nix-homebrew
-          ./modules/darwin
-        ];
-      };
+      darwinConfigurations = lib.mapAttrs mkDarwin darwinHosts;
     };
 }
