@@ -22,6 +22,7 @@ in
   home.sessionVariables.CODEX_HOME = codexHome;
 
   xdg.configFile = {
+    "codex/AGENTS.md".source = source + "/AGENTS.md";
     "codex/prompts".source = source + "/prompts";
     "codex/references/tdd".source = source + "/references/tdd";
   }
