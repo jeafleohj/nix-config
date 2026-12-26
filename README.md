@@ -22,7 +22,8 @@ configuration. Set `userIsAdmin = true;` explicitly for an administrator on macO
 
 Use `homeModules = [ ./packages.nix ];` for optional Home Manager modules and `darwinModules` for
 macOS system modules. Run `just -g build <name>` to select the new profile. CI discovers profiles automatically.
-For a new architecture, add its runner mapping to `.github/workflows/nix-build.yml`.
+Preview the grouped builds with `nix eval --json .#ci.matrix`. For a new system, add its runner
+to [the CI matrix](.github/ci-matrix.nix).
 
 ## First switch
 
@@ -50,3 +51,13 @@ Use `just -g build` to preview package changes and `just -g switch` to apply the
   after confirmation. It targets nix-darwin on macOS and Home Manager on Linux.
 - `just -g gc` removes older generations from the profiles it finds, including rollback versions kept by
   `expire-generations`, and collects unused store paths.
+
+## CI tasks
+
+Run `bb ci:build oneiros` on macOS or `bb ci:build eris hypnos` on Linux from this checkout.
+The task runs Just for every profile and exits unsuccessfully if any build fails. CI supplies
+a JSON array in `PROFILES` instead of arguments and sets `RESULTS_FILE` to a per-system JSON file.
+
+`bb ci:report <results-directory>` renders Markdown to stdout. It reads the matrix and run
+metadata from the workflow environment and paginated GitHub job data from stdin. Only the
+workflow's final GitHub CLI step posts the comment. Run `bb test` to test both tasks locally.

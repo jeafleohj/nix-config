@@ -4,7 +4,8 @@
             [clojure.edn :as edn]
             [clojure.test :refer [deftest is run-tests]]
             [clojure.string :as str]
-            [scripts.secrets :as secrets]))
+            [scripts.secrets :as secrets]
+            [test.ci-test]))
 
 (load-file "scripts/git_config_from_secrets.clj")
 (alias 'git 'git-config-from-secrets)
@@ -182,5 +183,5 @@
           (is (not (zero? (:exit result))))
           (is (not (str/includes? (str (:err result) log) "SECRET-PARSER-ERROR"))))))))
 
-(let [{:keys [fail error]} (run-tests 'scripts-test)]
+(let [{:keys [fail error]} (run-tests 'scripts-test 'test.ci-test)]
   (when (pos? (+ fail error)) (System/exit 1)))

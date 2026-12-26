@@ -109,6 +109,7 @@
         };
     in
     {
+      ci.matrix = import ./.github/ci-matrix.nix hosts;
       homeConfigurations = lib.mapAttrs mkHome hosts;
       darwinConfigurations = lib.mapAttrs mkDarwin darwinHosts;
     };
