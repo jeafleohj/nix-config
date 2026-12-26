@@ -1,6 +1,10 @@
 {:paths ["."]
  :tasks
- {:requires ([scripts.secrets :as s])
+ {:requires ([scripts.secrets :as s]
+             [scripts.ci.build :as build]
+             [scripts.ci.report :as report])
+  ci:build        {:doc "Build profiles and record their results" :task (apply build/-main *command-line-args*)}
+  ci:report       {:doc "Render Nix results as Markdown" :task (apply report/-main *command-line-args*)}
   secrets:init    {:doc "Create a profile template" :task (s/init!)}
   secrets:encrypt {:doc "Encrypt the profile in place" :task (s/encrypt!)}
   secrets:status  {:doc "Show profile encryption status" :task (s/status!)}
