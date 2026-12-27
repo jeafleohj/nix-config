@@ -2,7 +2,7 @@ hosts:
 
 let
   runners = {
-    aarch64-darwin = "macos-15";
+    aarch64-darwin = "macos-latest";
     x86_64-linux = "ubuntu-latest";
   };
 
