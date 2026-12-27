@@ -64,18 +64,51 @@ role_arn = arn:aws:iam::123456789012:role/nix-config-cache-publisher
 
 The publisher can read and upload objects, including replacements, without
 delete permissions. Keep the Nix signing key outside the repository, OpenTofu
-state and GitHub. Configure readers with its public key. With S3 support in
-Nix, publish a selected package after reviewing its dependency closure.
+state and GitHub. Configure readers with its public key.
+
+## Test on the x86_64 Linux laptop
+
+From the repository root with Nix flakes enabled, run these separately.
 
 ```sh
-cache_uri="$(tofu output -raw cache_uri)"
-nix path-info -r "$package_path"
-nix store sign --key-file "$signing_key" "$package_path"
-nix copy --to "${cache_uri}&profile=nix-cache-publisher" "$package_path"
+bash infrastructure/nix-cache/pgadmin.sh build
+bash infrastructure/nix-cache/pgadmin.sh test-local
 ```
 
-Use absolute paths for the package store path and private key. Signing may
-require local store privileges. The copy includes dependencies, so sign any
-other locally built dependencies you trust and check for private data first.
-CI can reuse an output only when its store path matches. Build Linux packages
-such as pgAdmin on a compatible Linux builder, even when publishing from macOS.
+The first command builds or substitutes the exact eris package and prints
+its uncompressed closure size. The second copies the full runtime closure
+to a temporary local binary cache, verifies the root signature and contents,
+then removes the test cache and disposable key. Allow extra disk space.
+Neither command needs AWS or activates Home Manager.
+
+## Publish only after provisioning
+
+With an S3-enabled Nix, configure the publisher profile above on the laptop.
+Replace developer with your actual source profile. For AWS SSO, refresh
+that profile with `aws sso login --profile developer`. Confirm the publisher
+identity with `aws sts get-caller-identity --profile nix-cache-publisher`.
+
+Generate the key once on the trusted laptop. Back it up securely. Share
+only the public key printed by the last command with cache readers.
+
+```sh
+export CACHE_KEY="$HOME/.config/nix/nix-cache-1.sec"
+mkdir -p "$HOME/.config/nix"
+(umask 077; set -C; nix key generate-secret --key-name nix-cache-1 > "$CACHE_KEY")
+nix key convert-secret-to-public < "$CACHE_KEY"
+```
+
+Review the closure before publishing. Nix requires referenced paths in the
+destination, so this uploads and signs the full missing runtime closure,
+including dependencies also available from cache.nixos.org. Storage and
+verification downloads can incur charges. Use the actual cache_uri output.
+
+```sh
+export CACHE_URI='s3://example-123456789012-nix-cache?region=us-east-1'
+bash infrastructure/nix-cache/pgadmin.sh publish
+```
+
+The script verifies the root paths against the signing public key.
+CI still needs the public key, S3 credentials and cache URI configured.
+Reuse requires matching Linux store paths, including the same overlays
+and pinned inputs.
