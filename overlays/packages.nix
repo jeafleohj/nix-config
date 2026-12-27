@@ -17,6 +17,13 @@ _final: prev: {
     else
       vue;
 
+  # Backport nixpkgs 26063ac21ba6 for pgAdmin's missing Python metadata.
+  pgadmin4-desktopmode = prev.pgadmin4-desktopmode.overrideAttrs (
+    old: prev.lib.optionalAttrs (old.version == "9.20" && !(old ? dontCheckPythonMetadata)) {
+      dontCheckPythonMetadata = true;
+    }
+  );
+
   pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
     (_pyFinal: pyPrev: {
       # Remove once nixpkgs includes 3447c9dfb9f4 (flit-core 4.2 compatibility).
