@@ -78,7 +78,8 @@ just -f artefacts/just/justfile cache test-local ./result
 ```
 
 Use the last example only with an existing result link. The build command
-prints output paths and uncompressed closure sizes without creating a link.
+prints output paths and sizes, then queues local outputs without creating
+a result link. Use Python 3.9+ and Nix with flakes and the nix-command feature.
 Test-local signs and copies the runtime closure to a disposable file cache,
 verifies the roots and removes the temporary cache and key. It ignores
 CACHE_URI. Both commands can use the usual Nix substituters.
@@ -90,6 +91,38 @@ its pinned dependencies and overlays. This does not activate Home Manager.
 target='.#homeConfigurations.eris.pkgs.pgadmin4-desktopmode'
 just -f artefacts/just/justfile cache test-local "$target"
 ```
+
+## Review the local queue
+
+```sh
+just -f artefacts/just/justfile cache build "$target"
+just -f artefacts/just/justfile cache enqueue ./result
+just -f artefacts/just/justfile cache pending
+just -f artefacts/just/justfile cache publish --dry-run
+```
+
+Use either build or enqueue. Enqueue inspects an existing output. Both
+walk runtime references and select paths with a deriver that Nix marks
+`ultimate` (locally built), including earlier local builds. They skip
+substituted paths and common host configuration outputs. This is a
+name filter, not a secrets scanner. Review the whole queue before signing.
+Other Nix commands do not trigger automatic collection. Test-local only
+exercises a temporary cache.
+
+The per-user SQLite queue lives at
+`${XDG_STATE_HOME:-~/.local/state}/nix-cache/queue.sqlite`. It deduplicates
+store paths and does not keep them alive during Nix garbage collection.
+Rebuild removed paths or use `just -f artefacts/just/justfile cache drop STORE_PATH`
+to forget one entry without deleting any package.
+
+Dry-run leaves the queue intact and uploads nothing. Without CACHE_URI it
+checks only cache.nixos.org. With CACHE_URI it also reads private metadata
+via the AWS CLI publisher profile. Totals are uncompressed NAR bytes, not
+S3 billing estimates. Cache hits use exact store path metadata. A network
+or permission failure stops the operation instead of assuming a miss.
+
+Run `python3 -B infrastructure/nix-cache/test_publish.py` for the local
+two-cache test with small Nix derivations. No AWS account is needed.
 
 ## Publish only after provisioning
 
@@ -108,18 +141,23 @@ mkdir -p "$HOME/.config/nix"
 nix key convert-secret-to-public < "$CACHE_KEY"
 ```
 
-Review the closure before publishing. Nix requires referenced paths in the
-destination, so this uploads and signs the full missing runtime closure,
-including dependencies also available from cache.nixos.org. Storage and
-verification downloads can incur charges. Use the actual cache_uri output.
+With AWS CLI v2 installed, use the actual cache_uri output.
 
 ```sh
 export CACHE_URI='s3://example-123456789012-nix-cache?region=us-east-1'
-just -f artefacts/just/justfile cache publish "$target"
+just -f artefacts/just/justfile cache publish --dry-run
+just -f artefacts/just/justfile cache publish
 ```
 
-Set `target` to the installable you reviewed before publishing. Publishing
-builds or reuses it locally and is always explicit. The script verifies the root paths against the signing public key.
+Publish processes the entire current queue, rechecking availability. It
+skips upstream and private hits. Nix stages and signs each missing output
+using existing dependency metadata. Only the new archive and its narinfo
+are uploaded, in that order, plus nix-cache-info on first use. Readers
+must keep cache.nixos.org enabled to resolve the remaining dependencies.
+An unavailable dependency outside the queue blocks publication. Successful
+entries and hits leave the queue. Rerun after a failure to retry remaining
+entries. Publishing is disabled in GitHub Actions.
+
 CI still needs the public key, S3 credentials and cache URI configured.
 Reuse requires matching Linux store paths, including the same overlays
 and pinned inputs.

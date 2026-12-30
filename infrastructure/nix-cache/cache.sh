@@ -2,16 +2,20 @@
 set -euo pipefail
 
 usage() {
-  echo "Usage: just cache {build|test-local|check|publish} INSTALLABLE" >&2
+  echo "Usage: just cache {build|test-local|check|enqueue} INSTALLABLE or pending or publish [--dry-run]" >&2
   exit 2
 }
 
+case "${1:-}:${2:-}" in
+  pending:|publish:|publish:--dry-run) exec python3 infrastructure/nix-cache/publish.py "$@" ;;
+esac
 [[ $# == 2 && -n $2 && $2 != -* ]] || usage
 mode=$1
 target=$2
 case "$mode" in
   build|test-local) ;;
-  check|publish) : "${CACHE_URI:?Set CACHE_URI from the OpenTofu cache_uri output}" ;;
+  enqueue|drop) exec python3 infrastructure/nix-cache/publish.py "$mode" "$target" ;;
+  check) : "${CACHE_URI:?Set CACHE_URI from the OpenTofu cache_uri output}" ;;
   *) usage ;;
 esac
 
@@ -22,14 +26,7 @@ if [[ $mode != test-local && -n ${CACHE_URI:-} ]]; then
     exit 2
   }
   dest=$CACHE_URI
-  if [[ $mode == publish ]]; then
-    : "${CACHE_KEY:?Set the absolute path to the private signing key}"
-    [[ $CACHE_KEY =~ ^/[a-zA-Z0-9_./-]+$ && -f $CACHE_KEY ]] || {
-      echo "Invalid signing key path" >&2
-      exit 2
-    }
-    dest+="&profile=nix-cache-publisher"
-  elif [[ $mode == check ]]; then
+  if [[ $mode == check ]]; then
     exec nix path-info --refresh --store "$dest" --eval-store auto --no-write-lock-file "$target"
   else
     : "${CACHE_PUBLIC_KEY:?Set the trusted cache public key}"
@@ -42,17 +39,15 @@ out=$(nix build "${options[@]}" "$target")
 paths=()
 while IFS= read -r path; do paths+=("$path"); done <<< "$out"
 nix path-info -Sh "${paths[@]}"
-[[ $mode != build ]] || exit 0
-if [[ $mode == test-local ]]; then
-  tmp=$(mktemp -d)
-  trap 'rm -rf "$tmp"' EXIT
-  CACHE_KEY="$tmp/key"
-  nix key generate-secret --key-name test-cache-1 > "$CACHE_KEY"
-  dest="file://$tmp/cache"
-  upload="$dest?secret-key=$CACHE_KEY"
-else
-  upload="$dest&secret-key=$CACHE_KEY"
+if [[ $mode == build ]]; then
+  exec python3 infrastructure/nix-cache/publish.py enqueue "${paths[@]}"
 fi
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+CACHE_KEY="$tmp/key"
+nix key generate-secret --key-name test-cache-1 > "$CACHE_KEY"
+dest="file://$tmp/cache"
+upload="$dest?secret-key=$CACHE_KEY"
 pub=$(nix key convert-secret-to-public < "$CACHE_KEY")
 nix copy --to "$upload" "${paths[@]}"
 nix store verify --store "$dest" --extra-trusted-public-keys "$pub" --sigs-needed 1 "${paths[@]}"
