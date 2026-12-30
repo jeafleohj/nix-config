@@ -8,6 +8,7 @@ import 'system/linux.just'
 import 'system/vm.just'
 
 import 'cloud/aws.just'
+import 'cloud/cache.just'
 import 'dev/neovim.just'
 import 'secrets/sops.just'
 

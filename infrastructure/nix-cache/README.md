@@ -66,20 +66,30 @@ The publisher can read and upload objects, including replacements, without
 delete permissions. Keep the Nix signing key outside the repository, OpenTofu
 state and GitHub. Configure readers with its public key.
 
-## Test on the x86_64 Linux laptop
+## Use the cache recipes
 
-From the repository root with Nix flakes enabled, run these separately.
+Run from the checkout at `~/nix-config`. Pass one Nix installable, such as a
+flake attribute, a store path or a result symlink. Quote flake references.
 
 ```sh
-bash infrastructure/nix-cache/pgadmin.sh build
-bash infrastructure/nix-cache/pgadmin.sh test-local
+just -f artefacts/just/justfile cache build 'nixpkgs#hello'
+just -f artefacts/just/justfile cache test-local 'nixpkgs#hello'
+just -f artefacts/just/justfile cache test-local ./result
 ```
 
-The first command builds or substitutes the exact eris package and prints
-its uncompressed closure size. The second copies the full runtime closure
-to a temporary local binary cache, verifies the root signature and contents,
-then removes the test cache and disposable key. Allow extra disk space.
-Neither command needs AWS or activates Home Manager.
+Use the last example only with an existing result link. The build command
+prints output paths and uncompressed closure sizes without creating a link.
+Test-local signs and copies the runtime closure to a disposable file cache,
+verifies the roots and removes the temporary cache and key. It ignores
+CACHE_URI. Both commands can use the usual Nix substituters.
+
+For the original pgAdmin test on x86_64 Linux, use the eris package with
+its pinned dependencies and overlays. This does not activate Home Manager.
+
+```sh
+target='.#homeConfigurations.eris.pkgs.pgadmin4-desktopmode'
+just -f artefacts/just/justfile cache test-local "$target"
+```
 
 ## Publish only after provisioning
 
@@ -105,10 +115,28 @@ verification downloads can incur charges. Use the actual cache_uri output.
 
 ```sh
 export CACHE_URI='s3://example-123456789012-nix-cache?region=us-east-1'
-bash infrastructure/nix-cache/pgadmin.sh publish
+just -f artefacts/just/justfile cache publish "$target"
 ```
 
-The script verifies the root paths against the signing public key.
+Set `target` to the installable you reviewed before publishing. Publishing
+builds or reuses it locally and is always explicit. The script verifies the root paths against the signing public key.
 CI still needs the public key, S3 credentials and cache URI configured.
 Reuse requires matching Linux store paths, including the same overlays
 and pinned inputs.
+
+## Read after provisioning
+
+Use read credentials available to the Nix process (and daemon for builds).
+Set CACHE_URI as above and CACHE_PUBLIC_KEY to the publisher's public key.
+On multi-user installations the administrator may need to configure the
+substituter and trusted public key in the daemon configuration.
+
+```sh
+just -f artefacts/just/justfile cache check "$target"
+just -f artefacts/just/justfile cache build "$target"
+```
+
+Check queries cache metadata without building. A failed query can also
+indicate an authentication or network error. Build adds the private cache
+to existing substituters and can build missing outputs locally. Neither
+command uploads anything.
