@@ -134,6 +134,31 @@ or permission failure stops the operation instead of assuming a miss.
 Run `python3 -B infrastructure/nix-cache/test_publish.py` for the local
 two-cache test with small Nix derivations. No AWS account is needed.
 
+## Estimate compressed storage before provisioning
+
+From the repository root, use `just cache estimate` to measure every eligible
+entry in the pending queue. To isolate pgAdmin on the eris Linux laptop,
+build it first if it is missing from the store.
+
+```sh
+target='.#homeConfigurations.eris.pkgs.pgadmin4-desktopmode'
+just cache build "$target"
+just cache estimate "$target"
+```
+
+The optional target can also be a store path or result symlink. This mode
+uses a temporary in-memory queue for that output and its runtime dependencies.
+Neither estimate mode changes pending entries. The build step does queue
+locally built packages.
+
+The estimate checks cache.nixos.org over HTTPS and assumes an empty private
+cache. It ignores CACHE_URI and CACHE_KEY and makes no AWS calls. Nix signs
+with a disposable key and compresses eligible outputs one at a time in a
+temporary directory. Large outputs may take several minutes. Each output
+shows the additional bytes it contributes. Shared archives count once.
+The total includes signed narinfo files and nix-cache-info. Blocked paths,
+older object versions, transfer and request costs are excluded.
+
 ## Publish only after provisioning
 
 With an S3-enabled Nix, configure the publisher profile above on the laptop.

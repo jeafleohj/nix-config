@@ -71,7 +71,7 @@ def enqueue(db, targets, profile=False):
             if eligible(path, item):
                 count += db.execute("INSERT OR IGNORE INTO queue VALUES (?, ?, ?)",
                                     (path, item["narHash"], item["narSize"])).rowcount
-    print(f"Queued {count} new local outputs")
+    return count
 
 
 def upstream(key):
@@ -133,12 +133,37 @@ def stage(directory, path, key):
     return archive[1]
 
 
-def publish(db, remote, dry, public=upstream):
+class Estimate:
+    """Account for distinct object keys in an initially empty cache."""
+
+    def __init__(self):
+        self.sizes = {}
+
+    def measure(self, directory, path, archive):
+        added = 0
+        for name in (archive, metadata(path), "nix-cache-info"):
+            if name not in self.sizes:
+                self.sizes[name] = (directory / name).stat().st_size
+                added += self.sizes[name]
+        print(f"ESTIMATE {added:,} bytes ({added / 2**20:.2f} MiB) {path}", flush=True)
+
+    def report(self):
+        total = sum(self.sizes.values())
+        print(f"Estimated storage for an empty cache: {total:,} bytes "
+              f"({total / 2**20:.2f} MiB), {len(self.sizes)} objects")
+
+
+def publish(db, remote, dry, public=upstream, *, estimate=False):
+    if estimate and (not dry or remote is not None):
+        raise ValueError("Estimates require a local dry run")
+    meter = Estimate() if estimate else None
     rows = dict(db.execute("SELECT path, hash FROM queue"))
     if not rows:
         print("Queue empty")
+        if meter:
+            meter.report()
         return
-    key = os.environ.get("CACHE_KEY", "")
+    key = "" if dry else os.environ.get("CACHE_KEY", "")
     if not dry and (not re.fullmatch(r"/[a-zA-Z0-9_./-]+", key) or not Path(key).is_file()):
         raise ValueError("Set CACHE_KEY to an absolute signing key path")
     done = set()
@@ -153,6 +178,10 @@ def publish(db, remote, dry, public=upstream):
 
     with tempfile.TemporaryDirectory() as tmp:
         directory = Path(tmp)
+        if meter:
+            disposable = directory / "signing-key"
+            disposable.write_text(run("nix", "key", "generate-secret", "--key-name", "nix-cache-1"))
+            key = str(disposable)
 
         def visit(path, items):
             nonlocal initialized
@@ -178,8 +207,14 @@ def publish(db, remote, dry, public=upstream):
                     if ref != path:
                         visit(ref, items)
                 planned.append(item["narSize"])
-                print("WOULD UPLOAD" if dry else "UPLOAD", item["narSize"], path, flush=True)
-                if not dry:
+                if meter:
+                    archive = stage(directory, path, key)
+                    meter.measure(directory, path, archive)
+                    (directory / archive).unlink()
+                elif dry:
+                    print("WOULD UPLOAD", item["narSize"], path, flush=True)
+                else:
+                    print("UPLOAD", item["narSize"], path, flush=True)
                     archive = stage(directory, path, key)
                     if not initialized:
                         if remote.get("nix-cache-info") is None:
@@ -211,15 +246,27 @@ def publish(db, remote, dry, public=upstream):
                 blocked += 1
     print(f"{len(planned)} outputs, {sum(planned)} uncompressed NAR bytes, "
           f"{excluded} generated excluded, {blocked} blocked")
+    if meter:
+        meter.report()
 
 
 def main(action, *args):
-    state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "nix-cache"
-    state.mkdir(mode=0o700, parents=True, exist_ok=True)
-    db = sqlite3.connect(state / "queue.sqlite")
+    scoped = action == "estimate" and bool(args and args[0])
+    if scoped:
+        db = sqlite3.connect(":memory:")
+    else:
+        state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "nix-cache"
+        state.mkdir(mode=0o700, parents=True, exist_ok=True)
+        db = sqlite3.connect(state / "queue.sqlite")
     db.execute("CREATE TABLE IF NOT EXISTS queue(path TEXT PRIMARY KEY, hash TEXT, size INTEGER)")
     if action in ("enqueue", "enqueue-profile") and args:
-        enqueue(db, args, profile=action == "enqueue-profile")
+        count = enqueue(db, args, profile=action == "enqueue-profile")
+        print(f"Queued {count} new local outputs")
+    elif action == "estimate" and len(args) <= 1:
+        if scoped:
+            enqueue(db, args)
+        print("Checking cache.nixos.org and compressing eligible outputs locally.", flush=True)
+        publish(db, None, True, public=upstream, estimate=True)
     elif action == "pending":
         for row in db.execute("SELECT size, path FROM queue ORDER BY path"):
             print(*row)

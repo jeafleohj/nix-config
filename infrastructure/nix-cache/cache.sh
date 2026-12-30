@@ -2,19 +2,19 @@
 set -euo pipefail
 
 usage() {
-  echo "Usage: just cache {build|test-local|check|enqueue} INSTALLABLE or pending or publish [--dry-run]" >&2
+  echo "Usage: just cache {build|test-local|check|enqueue} INSTALLABLE or pending or estimate [INSTALLABLE] or publish [--dry-run]" >&2
   exit 2
 }
 
 case "${1:-}:${2:-}" in
-  pending:|publish:|publish:--dry-run) exec python3 infrastructure/nix-cache/publish.py "$@" ;;
+  estimate:|pending:|publish:|publish:--dry-run) exec python3 infrastructure/nix-cache/publish.py "$@" ;;
 esac
 [[ $# == 2 && -n $2 && $2 != -* ]] || usage
 mode=$1
 target=$2
 case "$mode" in
   build|test-local) ;;
-  enqueue|drop) exec python3 infrastructure/nix-cache/publish.py "$mode" "$target" ;;
+  estimate|enqueue|drop) exec python3 infrastructure/nix-cache/publish.py "$mode" "$target" ;;
   check) : "${CACHE_URI:?Set CACHE_URI from the OpenTofu cache_uri output}" ;;
   *) usage ;;
 esac

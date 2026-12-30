@@ -57,6 +57,44 @@ class Selective(unittest.TestCase):
     def count(self):
         return self.db.execute("SELECT COUNT(*) FROM queue").fetchone()[0]
 
+    def test_estimate_matches_private_cache(self):
+        cache.run("nix", "copy", "--to", self.public.root.as_uri(), self.dep)
+        original = self.db.execute("SELECT * FROM queue").fetchall()
+        log = StringIO()
+        with patch.dict(os.environ, CACHE_URI="invalid", CACHE_KEY="/missing"), \
+                patch.object(cache, "S3", side_effect=AssertionError), \
+                patch.object(cache, "upstream", self.public.get), redirect_stdout(log):
+            cache.main("estimate")
+        self.assertEqual(self.db.execute("SELECT * FROM queue").fetchall(), original)
+        self.assertIn("SKIP upstream " + self.dep, log.getvalue())
+        self.assertIn("1 outputs", log.getvalue())
+        # Use a key name of the same length as the disposable estimate key.
+        key = Path(os.environ["CACHE_KEY"])
+        key.write_text(cache.run("nix", "key", "generate-secret", "--key-name", "nix-cache-1"))
+        cache.publish(self.db, self.private, False, self.public.get)
+        size = sum(f.stat().st_size for f in self.private.root.rglob("*") if f.is_file())
+        self.assertIn(f"{size:,} bytes", log.getvalue())
+        self.assertIn("3 objects", log.getvalue())
+
+    def test_estimate_target_is_isolated(self):
+        log = StringIO()
+        with patch.object(cache, "upstream", self.public.get), redirect_stdout(log):
+            cache.main("estimate", self.dep)
+        self.assertNotIn(self.path, log.getvalue())
+        self.assertIn(self.dep, log.getvalue())
+        self.assertEqual(self.count(), 2)
+
+    def test_estimate_counts_shared_objects_once(self):
+        root = self.private.root
+        root.mkdir()
+        meter = cache.Estimate()
+        with redirect_stdout(StringIO()):
+            for path in (self.dep, self.path):
+                for name in ("archive", "nix-cache-info", cache.metadata(path)):
+                    (root / name).write_bytes(b"x")
+                meter.measure(root, path, "archive")
+        self.assertEqual(sum(meter.sizes.values()), 4)
+
     def test_split(self):
         cache.run("nix", "copy", "--to", self.public.root.as_uri(), self.dep)
         cache.publish(self.db, self.private, True, self.public.get)
