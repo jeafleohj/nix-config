@@ -20,10 +20,23 @@ def info(*targets):
                           "--no-write-lock-file", *targets))
 
 
+# Exact names avoid excluding versioned packages such as darwin-tools.
+GENERATED = {
+    "etc", "launchd", "system-applications", "hm-session-vars.sh",
+    "darwin-help", "darwin-manual-html", "darwin-manpages", "darwin-option",
+    "darwin-rebuild", "darwin-uninstaller", "darwin-version", "darwin-version.json",
+    "home-configuration-reference-manpage", "brew", "fonts", "patches",
+}
+
+
+class BlockedDependency(Exception):
+    """A missing reference cannot be supplied by this queue."""
+
+
 def eligible(path, item):
     name = Path(path).name[33:]
     return (item.get("ultimate") is True and item.get("deriver")
-            and name not in {"etc", "launchd", "system-applications", "hm-session-vars.sh"}
+            and name not in GENERATED
             and not name.startswith(("hm_", "home-manager-", "darwin-system-",
                                      "nixos-system-", "user-environment", "activation-script",
                                      "sops-nix-", "manifest.json")))
@@ -131,6 +144,13 @@ def publish(db, remote, dry, public=upstream):
     done = set()
     initialized = False
     planned = []
+    blocked = excluded = 0
+
+    def dequeue(path):
+        if not dry:
+            with db:
+                db.execute("DELETE FROM queue WHERE path=? AND hash=?", (path, rows[path]))
+
     with tempfile.TemporaryDirectory() as tmp:
         directory = Path(tmp)
 
@@ -153,7 +173,7 @@ def publish(db, remote, dry, public=upstream):
                     print("SKIP", reason, path)
             else:
                 if rows.get(path) != item["narHash"] or not eligible(path, item):
-                    raise ValueError(f"Missing or unapproved dependency: {path}")
+                    raise BlockedDependency(path)
                 for ref in item["references"]:
                     if ref != path:
                         visit(ref, items)
@@ -169,17 +189,28 @@ def publish(db, remote, dry, public=upstream):
                     remote.put(name, directory / name)
                     (directory / archive).unlink()
             done.add(path)
-            if not dry and path in rows:
-                with db:
-                    db.execute("DELETE FROM queue WHERE path=? AND hash=?", (path, rows[path]))
+            if path in rows:
+                dequeue(path)
 
         for path in rows:
-            if path not in done:
-                if not os.path.lexists(path):
-                    print("MISSING locally, rebuild or drop:", path)
-                    continue
+            if path in done:
+                continue
+            if Path(path).name[33:] in GENERATED:
+                print("SKIP generated", path)
+                excluded += 1
+                dequeue(path)
+                continue
+            if not os.path.lexists(path):
+                print("MISSING locally, rebuild or drop:", path)
+                blocked += 1
+                continue
+            try:
                 visit(path, info(path))
-    print(f"{len(planned)} outputs, {sum(planned)} uncompressed NAR bytes")
+            except BlockedDependency as exc:
+                print("BLOCKED", path, "requires missing or unapproved output", exc)
+                blocked += 1
+    print(f"{len(planned)} outputs, {sum(planned)} uncompressed NAR bytes, "
+          f"{excluded} generated excluded, {blocked} blocked")
 
 
 def main(action, *args):

@@ -1,5 +1,7 @@
 """Offline integration tests with actual Nix store outputs and two file caches."""
 import os
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 import shutil
 import subprocess
@@ -80,6 +82,48 @@ class Selective(unittest.TestCase):
         cache.publish(self.db, self.private, False, self.public.get)
         self.assertEqual(self.count(), 0)
         self.assertEqual(len(list((self.private.root / "nar").iterdir())), 2)
+
+    def test_blocked_root_does_not_stop_independent_upload(self):
+        self.db.execute("DELETE FROM queue WHERE path=?", (self.dep,))
+        self.db.commit()
+        independent = cache.run("nix", "build", "--offline", "--impure", "--no-link",
+                                "--print-out-paths", "--expr", """
+          derivation {
+            name = "cache-test-independent"; system = builtins.currentSystem;
+            builder = "/bin/sh"; args = ["-c" "echo independent > $out"];
+          }
+        """)
+        cache.enqueue(self.db, [independent])
+        for dry in (True, False):
+            log = StringIO()
+            with redirect_stdout(log):
+                cache.publish(self.db, self.private, dry, self.public.get)
+            self.assertIn("BLOCKED " + self.path, log.getvalue())
+            self.assertIn(self.dep, log.getvalue())
+            self.assertIn(independent, log.getvalue())
+            self.assertEqual(self.count(), 2 if dry else 1)
+        self.assertIsNotNone(self.private.get(cache.metadata(independent)))
+        self.assertIsNone(self.private.get(cache.metadata(self.path)))
+        self.assertEqual(self.db.execute("SELECT path FROM queue").fetchone(), (self.path,))
+
+    def test_generated_entries_in_existing_queue(self):
+        path = "/nix/store/" + "a" * 32 + "-darwin-uninstaller"
+        item = dict(ultimate=True, deriver="demo.drv")
+        self.assertFalse(cache.eligible(path, item))
+        self.assertTrue(cache.eligible(path + "-1.0", item))
+        self.db.execute("DELETE FROM queue")
+        self.db.execute("INSERT INTO queue VALUES (?, 'old', 42)", (path,))
+        self.db.commit()
+        for dry in (True, False):
+            cache.publish(self.db, self.private, dry, self.public.get)
+            self.assertEqual(self.count(), int(dry))
+        self.assertFalse(self.private.root.exists())
+
+    def test_lookup_errors_still_stop_publishing(self):
+        with patch.object(self.private, "get", side_effect=PermissionError):
+            with self.assertRaises(PermissionError):
+                cache.publish(self.db, self.private, False, self.public.get)
+        self.assertEqual(self.count(), 2)
 
     def test_filter(self):
         for path, ultimate in [(self.path, False), ("/nix/store/" + "a"*32 + "-hm_.sshconfig", True)]:

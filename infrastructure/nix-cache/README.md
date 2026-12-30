@@ -112,8 +112,10 @@ requires a separate explicit command.
 For individual packages use cache build or enqueue an existing output. Both
 walk runtime references and select paths with a deriver that Nix marks
 `ultimate` (locally built), including earlier local builds. They skip
-substituted paths and common host configuration outputs. This is a
-name filter, not a secrets scanner. Review the whole queue before signing.
+substituted paths and common host configuration outputs. The exact names
+in `GENERATED` include Darwin helpers and manuals, Home Manager reference
+documentation and unversioned brew, fonts and patches outputs. The filter
+cannot detect secrets. Review the whole queue before signing.
 Direct Nix commands do not trigger automatic collection. Test-local only
 exercises a temporary cache.
 
@@ -162,9 +164,12 @@ skips upstream and private hits. Nix stages and signs each missing output
 using existing dependency metadata. Only the new archive and its narinfo
 are uploaded, in that order, plus nix-cache-info on first use. Readers
 must keep cache.nixos.org enabled to resolve the remaining dependencies.
-An unavailable dependency outside the queue blocks publication. Successful
-entries and hits leave the queue. Rerun after a failure to retry remaining
-entries. Publishing is disabled in GitHub Actions.
+A missing or unapproved dependency leaves the affected package queued
+and prints the blocking path. Independent packages continue. Enqueue or
+rebuild the dependency if appropriate, then retry. A real publish removes
+successful entries, cache hits and old entries matching `GENERATED`.
+Dry runs retain every entry. Lookup, integrity and upload errors still
+stop the run. Publishing is disabled in GitHub Actions.
 
 CI still needs the public key, S3 credentials and cache URI configured.
 Reuse requires matching Linux store paths, including the same overlays
