@@ -110,13 +110,21 @@ run_nh action profile='':
     build_args=(build . "${configuration[@]}" --no-update-lock-file)
     export NH_ASK=false
 
-    if [[ "$action" == build ]]; then
+    if [[ "$action" == build && -n "${GITHUB_ACTIONS:-}" ]]; then
       exec "${nh_command[@]}" "${build_args[@]}"
     fi
     build_dir="$(mktemp -d)"
     trap 'rm -rf -- "$build_dir"' EXIT
     result="$build_dir/result"
     "${nh_command[@]}" "${build_args[@]}" --out-link "$result"
+
+    # Collect the exact reviewed build even when activation is declined.
+    if [[ -z "${GITHUB_ACTIONS:-}" ]]; then
+      if ! python3 infrastructure/nix-cache/publish.py enqueue-profile "$result"; then
+        echo "Warning: cache queue collection failed. Continuing without publishing." >&2
+      fi
+    fi
+    if [[ "$action" == build ]]; then exit 0; fi
 
     read -r -p 'Apply the config? [y/N] ' answer || answer=
     case "$answer" in

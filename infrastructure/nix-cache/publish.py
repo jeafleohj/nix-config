@@ -23,15 +23,35 @@ def info(*targets):
 def eligible(path, item):
     name = Path(path).name[33:]
     return (item.get("ultimate") is True and item.get("deriver")
+            and name not in {"etc", "launchd", "system-applications", "hm-session-vars.sh"}
             and not name.startswith(("hm_", "home-manager-", "darwin-system-",
                                      "nixos-system-", "user-environment", "activation-script",
                                      "sops-nix-", "manifest.json")))
 
 
-def enqueue(db, targets):
+def profile_packages(items):
+    # Follow the package environments in the built generation, avoiding
+    # unrelated activation scripts and generated configuration files.
+    environments = {p for p in items if Path(p).name[33:] in
+                    ("home-manager-path", "system-path")}
+    if not environments:
+        raise ValueError("No package environment in the built profile")
+    seen = set(environments)
+    pending = list(environments)
+    while pending:
+        for ref in items[pending.pop()]["references"]:
+            if ref not in seen:
+                pending.append(ref)
+                seen.add(ref)
+    return {p: items[p] for p in seen - environments}
+
+
+def enqueue(db, targets, profile=False):
     items = info(*targets)
     if not all("ultimate" in i for i in items.values()):
         raise ValueError("Nix must support path-info --json --sigs with ultimate")
+    if profile:
+        items = profile_packages(items)
     count = 0
     with db:
         for path, item in items.items():
@@ -167,8 +187,8 @@ def main(action, *args):
     state.mkdir(mode=0o700, parents=True, exist_ok=True)
     db = sqlite3.connect(state / "queue.sqlite")
     db.execute("CREATE TABLE IF NOT EXISTS queue(path TEXT PRIMARY KEY, hash TEXT, size INTEGER)")
-    if action == "enqueue" and args:
-        enqueue(db, args)
+    if action in ("enqueue", "enqueue-profile") and args:
+        enqueue(db, args, profile=action == "enqueue-profile")
     elif action == "pending":
         for row in db.execute("SELECT size, path FROM queue ORDER BY path"):
             print(*row)

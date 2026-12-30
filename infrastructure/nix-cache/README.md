@@ -101,12 +101,20 @@ just -f artefacts/just/justfile cache pending
 just -f artefacts/just/justfile cache publish --dry-run
 ```
 
-Use either build or enqueue. Enqueue inspects an existing output. Both
+Local `just build` and `just switch` automatically collect packages after
+a successful build, before any activation prompt. Collection follows the
+built Home Manager and system package environments and their dependencies.
+It skips unrelated generation files and warns if neither environment is present. Declining activation keeps
+the queue entries. Collection failures warn without stopping the build
+or switch. GitHub Actions skips automatic collection. Publishing always
+requires a separate explicit command.
+
+For individual packages use cache build or enqueue an existing output. Both
 walk runtime references and select paths with a deriver that Nix marks
 `ultimate` (locally built), including earlier local builds. They skip
 substituted paths and common host configuration outputs. This is a
 name filter, not a secrets scanner. Review the whole queue before signing.
-Other Nix commands do not trigger automatic collection. Test-local only
+Direct Nix commands do not trigger automatic collection. Test-local only
 exercises a temporary cache.
 
 The per-user SQLite queue lives at
